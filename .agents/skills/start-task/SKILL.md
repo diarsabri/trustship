@@ -1,6 +1,6 @@
 ---
 name: start-task
-description: Coordinate a substantive implementation task in this Orca project, from discovery through scoped implementation, checks and review. Use for new features, substantial fixes and refactors; continue existing tasks in place. Skip questions, read-only work, tiny edits and explicitly assigned worker/reviewer jobs.
+description: Coordinate a substantive implementation task in this TrustShip project, from discovery through implementation, isolated checks, and fresh review. Use for new features, substantial fixes and refactors; continue existing tasks in place. Skip questions, read-only work, tiny edits and explicitly assigned worker/reviewer jobs.
 ---
 
 # Start a task

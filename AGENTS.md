@@ -25,14 +25,20 @@ before editing. Judge by uncertainty and impact, not just the number of files.
   when authorized; PR merges and production operations belong to the user.
 - A cold implementation worker needs an explicitly user-approved, committed spec
   under `specs/` first. Direct coordinator work does not need a ceremonial spec.
-- Resolve roles from `.agents/workflow.json`. Use Orca for cross-client
-  workspaces, dispatch, questions and completion. Read its installed CLI guidance.
-- Workers read/write only approved files through the probed scoped adapter; no
-  shell, network, commits, infrastructure access or recursive delegation. Do not
-  replace a blocked adapter with an unconstrained launch.
+- Resolve roles from `.agents/workflow.json`. Standalone `gate`, `review`,
+  `sandbox-worker`, `eval-review` and `decision-brief` work without Orca; when using
+  Orca for multi-worktree workspaces, dispatch, questions and completion, read its
+  installed CLI guidance.
+- Delegated workers use either `sandbox-worker` (default: runs Claude or Codex in a
+  prepared clean checkout with selected env credentials scrubbed, local test/lint
+  loops, and post-run path audit—no workflow-control writes, commits/push, or
+  external services) or opt-in `plan --confinement file-broker` (reads/writes only
+  approved files through the probed Claude MCP broker; no shell, network, commits,
+  infrastructure access or recursive delegation). Never replace a blocked broker
+  adapter with an unconstrained launch.
 - The coordinator inspects the complete diff before running project checks in the
-  isolated gate runner. Configure real application checks and trusted dependencies;
-  the starter image only provides Python's standard library, Git and make.
+  isolated gate runner (`stdlib`, `python-deps`, `node` presets or a reviewed
+  project Dockerfile). Configure real application checks and trusted dependencies.
 - Meaningful delegated changes get a fresh independent review of the complete
   current base/head. Incomplete or failed review is unreviewed. Prefer an enabled
   reviewer from a provider other than the planner's. Never infer permission from

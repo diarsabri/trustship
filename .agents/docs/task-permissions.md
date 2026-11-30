@@ -6,17 +6,28 @@ gate scripts under `scripts/` and those in `tests/` subdirectories that match it
 default naming patterns. Review the adopter's own build and deployment inputs
 when configuring its policy.
 
-The coordinator runs these commands; the implementer does not receive shell access.
-Use exact paths emitted by `plan`. Read `.agents/workflow.json` for an enabled
-exact model ID before preparation. The manifest names the reviewed commit whose
-`.agents/workflow.json` is trusted (`policy_base`: the merge base with `origin/HEAD`
-for implementers, or `--base`); `prepare` reads the policy from that commit, never
-from the working tree. The bundle is a new private folder outside the checkout.
+The coordinator runs these commands. In opt-in `file-broker` mode, the implementer
+does not receive shell access (default `sandbox-worker` runs Claude or Codex in a
+prepared clean checkout with selected env secrets scrubbed, local test loops, and
+post-run path auditing—no `plan` manifest or Orca attachment required):
 
 ```sh
-python3 .agents/workflow.py plan --spec specs/TASK.md --role implementer
+# Default native sandbox worker (preview first with --dry-run)
+uvx trustship@0.1.0 sandbox-worker --spec specs/TASK.md --agent codex --model gpt-6.2-sol --dry-run
+```
+
+For opt-in `file-broker` dispatch, use the exact manifest and brief paths emitted by
+`plan` (directories are named by the full `HEAD` SHA, never a literal `HEAD-implementer`).
+Read `.agents/workflow.json` for an enabled exact model ID before preparation. The
+manifest names the reviewed commit whose `.agents/workflow.json` is trusted
+(`policy_base`: the merge base with `origin/HEAD` for implementers, or `--base`);
+`prepare` reads the policy from that commit, never from the working tree. The bundle
+is a new private folder outside the checkout.
+
+```sh
+python3 .agents/workflow.py plan --spec specs/TASK.md --role implementer --confinement file-broker
 python3 .agents/workflow.py scope prepare \
-  --manifest .tmp/agent-tasks/HEAD-implementer/scope.json \
+  --manifest .tmp/agent-tasks/<FULL_HEAD_SHA>-implementer/scope.json \
   --bundle /absolute/private/task-bundle \
   --harness claude --model EXACT_CLAUDE_MODEL
 python3 -I /absolute/private/task-bundle/task_scope.py probe \
@@ -76,49 +87,67 @@ Use Orca's guarded stop/release protocol for owned workers; a legacy externally
 created terminal can require separate explicitly authorized exact-session cleanup.
 Never infer exit from a quiet screen or a quota error.
 
-## Codex reviewer
+## Independent reviewers (`review`, `codex-review`, `gemini-review`)
 
-The reviewer profile starts disabled on a new project. From that checkout:
+For standalone or adopted read-only diff review without Orca, use `review` (runs
+in-process evidence validation; pass `--out` outside the repo on plain repos without
+`.tmp/` ignored, and run the separate base-pinned `review-gate` CLI on adopted repos):
+
+```sh
+uvx trustship@0.1.0 review --base main --reviewer claude:EXACT_CLAUDE_MODEL --dry-run
+```
+
+The Codex (`codex-review`, macOS/Linux) and Gemini CLI (`gemini-review`,
+macOS/Linux/Windows) reviewer profiles start disabled on a new project. Qualify
+locally first:
 
 ```sh
 python3 .agents/workflow.py codex-review qualify
+python3 .agents/workflow.py gemini-review qualify
 ```
 
-Inspect every result, absent target, installed-binary path, profile and adapter
-digest in `.tmp/agent-qualification/codex-reviewer.json`. Requalify after those
-inputs change. This is a local host decision; no qualification ships with the kit.
-After accepting the disclosed [evidence limits](https://github.com/diarsabri/trustship/blob/main/docs/compatibility.md), deliberately
-enable only the reviewer profile in the approved policy.
+Inspect every result, absent target, installed-binary path, profile, and adapter
+digest in `.tmp/agent-qualification/`. Requalify after those inputs change. This is a
+local host decision; no qualification ships with the kit. After accepting the
+disclosed [evidence limits](https://github.com/diarsabri/trustship/blob/main/docs/compatibility.md),
+deliberately enable the desired reviewer profile in the approved policy.
 
 ```sh
-python3 .agents/workflow.py plan --spec specs/TASK.md --role reviewer --base FULL_BASE_SHA
+python3 .agents/workflow.py plan --spec specs/TASK.md --role reviewer --base FULL_BASE_SHA \
+  --coordinator-checks /path/to/checks.md
 python3 .agents/workflow.py codex-review run \
-  --manifest .tmp/agent-tasks/HEAD-reviewer/scope.json \
-  --brief .tmp/agent-tasks/HEAD-reviewer/brief.md \
-  --out .tmp/agent-reviews/HEAD/codex
+  --manifest .tmp/agent-tasks/<FULL_HEAD_SHA>-reviewer/scope.json \
+  --brief .tmp/agent-tasks/<FULL_HEAD_SHA>-reviewer/brief.md \
+  --out .tmp/agent-reviews/<FULL_HEAD_SHA>/codex
 ```
 
-The adapter freezes permitted Git blobs/evidence into a separate folder, denies
-writes and network through its qualified permission profile, supervises only its
-owned child, and stores the report/events/receipt under the output path. Model
-identity is client-recorded turn context and must be disclosed in the record.
-Read long inputs in bounded pages and verify complete coverage. A truncated or
-incomplete review remains blocked; preserved summaries do not replace the raw diff.
+*(Pass `--model EXACT_MODEL` to `plan` when selecting a non-default reviewer, and use
+the exact manifest/brief paths printed by `plan`. For Gemini CLI, run
+`gemini-review run` or `review --reviewer gemini:EXACT_GEMINI_MODEL --qualification .tmp/agent-qualification/gemini-reviewer.json`.)*
+
+The adapters freeze permitted Git blobs/evidence into a separate folder, run under
+isolated read-only settings, supervise only their owned child, and store the
+report/events/receipt under the output path. Model identity is client-recorded
+(`codex-session-turn-context` or `gemini-session-metadata`) and must be disclosed in
+the record. Read long inputs in bounded pages and verify complete coverage. A
+truncated or incomplete review remains blocked; preserved summaries do not replace the
+raw diff.
 
 ## Coordinator gates
 
 Review the `gates` section of `.agents/workflow.json`, its Dockerfile and explicit
-inputs at the trusted ref.
+inputs at the trusted ref (or use a built-in preset: `stdlib`, `python-deps`, `node`).
 Do not use a worktree Makefile as the outer launcher. Build may use network; the
 runtime receives no network, host environment or bind mount.
 
 ```sh
 python3 .agents/workflow.py gate --ref FULL_TRUSTED_SHA --self-test 'python3 -c "print(1)"'
+uvx trustship@0.1.0 gate --base main --preset python-deps --cmd "pytest"
 ```
 
 Default ref is origin's default branch (`origin/HEAD`), so the branch under test never
-supplies its own gate image; pass `--ref` to pin another reviewed ref. The initial
-standard-library image needs project-specific dependencies before it can run an
-application's checks. New Dockerfiles,
-dependencies or runtimes require review and fresh checks. Container operations
-must target a demonstrably local disposable endpoint under the task's authorization.
+supplies its own gate image; pass `--ref` or `--base` to pin another reviewed ref.
+The test payload streams current working-tree bytes—verify a clean checkout before
+attributing a pass to a specific commit. New Dockerfiles, dependencies, or runtimes
+require review and fresh checks. Container operations must target a demonstrably local
+disposable endpoint under the task's authorization.
