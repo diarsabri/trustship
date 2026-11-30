@@ -2,25 +2,22 @@
 
 ```mermaid
 flowchart LR
-    U[User] --> P[Planner / Coordinator]
-    P --> S[Approved committed spec]
-    S --> M[Task manifest & brief]
-    M --> I[Scoped implementer]
-    I --> D[Changes + report]
-    D --> G[Coordinator checks in offline container]
-    G --> R[Fresh independent reviewer]
-    R --> E[Revision-bound evidence gate]
+    U[User] --> B[Direct work<br/>any coding agent or editor]
+    B --> G[Offline container checks<br/>trustship gate]
+    G --> R[Fresh independent reviewer<br/>trustship review]
+    R --> E[Revision-bound evidence gate<br/>review-gate]
     E --> H[Human PR merge]
-    O[Orca workspaces & tasks] --- P
-    O --- I
+    S[Optional delegation:<br/>Approved spec → sandbox-worker<br/>or opt-in file-broker] -.-> G
+    O[Optional Orca<br/>workspaces & tasks] -.- B
+    O -.- S
 ```
 
 ## Core design principles
 
-1. **Role separation.** Planning needs full codebase context; implementation benefits from a credential-scrubbed sandbox (or an opt-in file-only scope); review needs a fresh context and the complete diff. Separating those roles makes permission boundaries and handoffs explicit across providers (Claude, Codex, Gemini CLI, and opt-in Antigravity).
-2. **Spec as contract.** An approved, committed spec under `specs/` defines intent, acceptance criteria, invariants, and verification commands (and exact `read`/`write`/`sensitive` paths when using the opt-in `file-broker` mode). Workers cannot expand their own scope.
-3. **Policy read from the reviewed base commit.** Neither a feature branch nor a worker can weaken its own rules: `scope prepare` and `review-gate` load `.agents/workflow.json` via `git show <base>:.agents/workflow.json`, never from the working tree.
-4. **Thin repository footprint.** Adopting projects receive **27 files** by default—or just **3 paths** with `init --minimal` (`.agents/workflow.json`, `AGENTS.md`, `.gitignore`)—and zero runtime code unless `--vendor` is requested. Standalone `gate`, `review`, `eval-review`, and `decision-brief` require zero committed files. See [installed-files.md](installed-files.md).
+1. **Role separation.** Direct work needs no spec ceremony; when delegating, planning needs full codebase context, implementation runs in an env-scrubbed `sandbox-worker` (or opt-in `file-broker`), and review needs a fresh context and the complete diff across providers (Claude, Codex, Gemini CLI, and opt-in Antigravity).
+2. **Optional spec as delegation contract.** For delegated work, an approved, committed spec under `specs/` defines intent, acceptance criteria, invariants, and verification commands (plus exact `read`/`write`/`sensitive` paths for opt-in `plan --confinement file-broker`).
+3. **Policy anchored to reviewed commits.** On adopted repos, `scope prepare` loads `.agents/workflow.json` via `git show <policy_base>:.agents/workflow.json` and the `review-gate` CLI validates against `--base` (never the unreviewed working tree). Standalone `review` runs in-process `review_gate` checks (synthesizing policy on plain repos), and `sandbox-worker` anchors sensitive-pattern lookup to starting `HEAD`.
+4. **Thin repository footprint.** Adopting projects receive **27 files** by default—or just **3 paths** with `init --minimal` (`.agents/workflow.json`, `AGENTS.md`, `.gitignore`)—keeping the `trustship` Python package external unless `--vendor` is requested (only the thin `.agents/workflow.py` launcher and `session_context.py` ship in full mode). Standalone `gate`, `review`, `eval-review`, and `decision-brief` require zero committed files. See [installed-files.md](installed-files.md).
 
 ---
 
@@ -31,7 +28,7 @@ The runtime lives in the zero-dependency Python 3.11+ package `trustship` (`src/
 - Each adopting project pins one version in `.agents/workflow.json` (`runtime.version`).
 - `.agents/workflow.py` dispatches to `.agents/runtime/` when vendored, or runs `uvx trustship@<version>` otherwise.
 - Every command except `init`, `migrate`, and `review-gate` refuses to run if its runtime version differs from the project pin.
-- `review-gate` checks itself against the runtime pin at the reviewed `--base` commit, so a branch editing `.agents/workflow.json` or `.agents/workflow.py` gains no authority until reviewed and merged.
+- `review-gate` (when invoked as the separate CLI on adopted repos) checks itself against the runtime pin at the reviewed `--base` commit, so a branch editing `.agents/workflow.json` or `.agents/workflow.py` gains no authority until reviewed and merged. Standalone `review` runs in-process `review_gate` evidence checks (synthesizing policy on plain repos) rather than the full base-pinned CLI check.
 
 ### The three Git revisions
 
