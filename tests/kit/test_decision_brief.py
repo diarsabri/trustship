@@ -746,11 +746,23 @@ class DecisionBriefCliTests(unittest.TestCase):
         )
 
         # Default exit code is 0 on valid brief generation even for revise
-        code_ok, out_ok, err_ok = _run_cli(["--review", str(revise_review), "--json"])
+        code_ok, out_ok, err_ok = _run_cli(
+            ["--review", str(revise_review), "--gate-status", "passed", "--json"]
+        )
         self.assertEqual(code_ok, 0, msg=err_ok)
         payload = json.loads(out_ok)
         self.assertEqual(payload["route"], "revise")
         self.assertEqual(payload["next_fix_round"], 1)
+
+        # Omitting --gate-status and --gate-json fails closed as 'not_run' -> escalate
+        pass_review_unverified = self._write_json("pass_unverified.json", _sample_review(verdict="pass"))
+        code_unv, out_unv, err_unv = _run_cli(
+            ["--review", str(pass_review_unverified), "--fail-unless-ready", "--json"]
+        )
+        self.assertEqual(code_unv, 1, msg=err_unv)
+        unv_payload = json.loads(out_unv)
+        self.assertEqual(unv_payload["route"], "escalate")
+        self.assertEqual(unv_payload["checks"]["gate_status"], "not_run")
 
         # --fail-unless-ready exits 1 on revise
         code_fail_revise, _, _ = _run_cli(

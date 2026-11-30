@@ -461,7 +461,7 @@ class StandaloneReviewTests(unittest.TestCase):
         plan = json.loads(out)
         self.assertIn("logo.bin", plan["changed_paths"])
 
-    def test_markdown_verdict_header_fallback_passes_without_sensitive_changes(self):
+    def test_markdown_verdict_header_fallback_fails_closed_without_coverage(self):
         root = (self.tmp / "simple-repo").resolve()
         root.mkdir()
         _git(root, "init", "-q")
@@ -484,10 +484,44 @@ class StandaloneReviewTests(unittest.TestCase):
                 root, ["--base", base, "--out", str(out_dir), "--json"]
             )
 
-        self.assertEqual(code, 0, err)
+        self.assertEqual(code, 1, err)
         payload = json.loads(out)
-        self.assertTrue(payload["ok"])
-        self.assertEqual(payload["verdict"], "pass")
+        self.assertFalse(payload["ok"])
+        self.assertFalse(payload["gate_passed"])
+        self.assertTrue(
+            any("coverage" in error.lower() for error in payload["gate_errors"]),
+            payload["gate_errors"],
+        )
+
+    def test_json_pass_without_coverage_fails_closed_and_plain_repo_uses_external_out(self):
+        root = (self.tmp / "plain-out-repo").resolve()
+        root.mkdir()
+        _git(root, "init", "-q")
+        (root / "hello.py").write_text("x = 1\n", encoding="utf-8", newline="\n")
+        base = _commit(root, "init")
+        (root / "hello.py").write_text("x = 2\n", encoding="utf-8", newline="\n")
+        _commit(root, "update x")
+
+        # Without .gitignore ignoring .tmp/, default --out must stay outside the repo.
+        code_dry, out_dry, err_dry = _run_main_in(
+            root, ["--base", base, "--dry-run", "--json"]
+        )
+        self.assertEqual(code_dry, 0, err_dry)
+        dry_payload = json.loads(out_dry)
+        self.assertFalse(Path(dry_payload["out"]).is_relative_to(root))
+
+        # JSON verdict omitting coverage must fail closed rather than fabricating True.
+        parsed = review.parse_review_verdict(
+            '```json review-verdict\n{"verdict": "pass", "summary": "ok"}\n```\n'
+        )
+        self.assertEqual(
+            parsed["coverage"],
+            {
+                "complete_diff": False,
+                "acceptance_criteria": False,
+                "test_evidence": False,
+            },
+        )
 
     def test_bare_model_aliases_and_incomplete_coverage_are_rejected(self):
         root, base, _ = _init_plain_repo(self.tmp)
@@ -610,7 +644,7 @@ class ConfiguredRepoReviewTests(unittest.TestCase):
         self.assertEqual(plan["head_sha"], head)
         self.assertEqual(plan["reviewer"], {"agent": "codex", "model": "gpt-6.1-sol"})
         self.assertTrue(plan["cross_provider"])
-        self.assertEqual(plan["sensitive_paths"], ["infra/main.tf"])
+        self.assertEqual(plan["sensitive_paths"], [".agents/workflow.json", "infra/main.tf"])
         self.assertEqual(plan["model_calls"], 0)
 
         # Codex planned -> automatically selects Claude reviewer and passes when infra/main.tf reviewed.
@@ -626,7 +660,7 @@ class ConfiguredRepoReviewTests(unittest.TestCase):
                         "acceptance_criteria": True,
                         "test_evidence": True,
                     },
-                    "sensitive_files_reviewed": ["infra/main.tf"],
+                    "sensitive_files_reviewed": [".agents/workflow.json", "infra/main.tf"],
                     "findings": [],
                 }
             )
@@ -686,7 +720,7 @@ class ConfiguredRepoReviewTests(unittest.TestCase):
                         "acceptance_criteria": True,
                         "test_evidence": True,
                     },
-                    "sensitive_files_reviewed": ["infra/main.tf"],
+                    "sensitive_files_reviewed": [".agents/workflow.json", "infra/main.tf"],
                     "findings": [],
                 }
             )
@@ -754,7 +788,7 @@ class ConfiguredRepoReviewTests(unittest.TestCase):
                         "acceptance_criteria": True,
                         "test_evidence": True,
                     },
-                    "sensitive_files_reviewed": ["infra/main.tf"],
+                    "sensitive_files_reviewed": [".agents/workflow.json", "infra/main.tf"],
                     "findings": [],
                 }
             )

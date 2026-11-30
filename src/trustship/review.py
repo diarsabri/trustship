@@ -9,11 +9,13 @@ reviewed base commit when present.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 from pathlib import Path
@@ -888,12 +890,6 @@ def _parse_verdict_object(obj: dict[str, Any], report_text: str) -> dict[str, An
     raw_sensitive = obj.get("sensitive_files_reviewed", [])
     if "coverage" in obj:
         coverage = obj["coverage"]
-    elif verdict == "pass":
-        coverage = {
-            "complete_diff": True,
-            "acceptance_criteria": True,
-            "test_evidence": True,
-        }
     else:
         coverage = {
             "complete_diff": False,
@@ -933,6 +929,7 @@ def parse_review_verdict(report_text: str) -> dict[str, Any]:
                 return parsed
 
     # 2. Fallback to **Verdict: pass|changes_requested|blocked** header.
+    # Prose headers carry no structured coverage evidence, so coverage fails closed.
     header_match = _HEADER_VERDICT_RE.search(report_text)
     if header_match:
         verdict = header_match.group(1).lower()
@@ -945,9 +942,9 @@ def parse_review_verdict(report_text: str) -> dict[str, Any]:
             "findings": [],
             "sensitive_files_reviewed": [],
             "coverage": {
-                "complete_diff": verdict != "blocked",
-                "acceptance_criteria": verdict != "blocked",
-                "test_evidence": verdict != "blocked",
+                "complete_diff": False,
+                "acceptance_criteria": False,
+                "test_evidence": False,
             },
             "summary": summary,
         }
@@ -1292,6 +1289,16 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _default_review_out(root: Path, head_sha: str) -> Path:
+    """Use .tmp/agent-reviews/<head> when .tmp is Git-ignored, else an external temp path."""
+    try:
+        policy.git_bytes(root, "check-ignore", "-q", ".tmp")
+        return root / ".tmp/agent-reviews" / head_sha
+    except subprocess.CalledProcessError:
+        repo_hash = hashlib.sha256(str(root.resolve()).encode("utf-8")).hexdigest()[:12]
+        return Path(tempfile.gettempdir()).resolve() / "trustship-reviews" / f"{repo_hash}-{head_sha}"
+
+
 def run_review(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
     """Execute the standalone review workflow and return (exit_code, structured_result)."""
     if args.timeout <= 0:
@@ -1337,7 +1344,7 @@ def run_review(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
         fallback_reason=args.fallback_reason,
         qualification=qualification_path,
     )
-    out = (args.out.resolve() if args.out is not None else root / ".tmp/agent-reviews" / head_sha)
+    out = args.out.resolve() if args.out is not None else _default_review_out(root, head_sha)
     evidence = collect_diff_evidence(
         root,
         base_sha=base_sha,

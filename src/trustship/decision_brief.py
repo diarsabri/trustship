@@ -998,7 +998,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--gate-status",
         choices=list(VALID_GATE_STATUSES),
         default=None,
-        help="Isolated gate outcome (default: gate_details.status if present, else 'passed')",
+        help="Isolated gate outcome (default: gate_details.status if present, else 'not_run')",
     )
     parser.add_argument(
         "--gate-json",
@@ -1137,7 +1137,7 @@ def main(argv: list[str] | None = None) -> int:
         elif gate_details is not None and isinstance(gate_details.get("status"), str):
             effective_gate_status = gate_details["status"]
         else:
-            effective_gate_status = "passed"
+            effective_gate_status = "not_run"
 
         brief = route_decision(
             review_record,
