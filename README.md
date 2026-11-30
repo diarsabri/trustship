@@ -1,48 +1,54 @@
 # TrustShip
 
-**A structured, guardrailed workflow for building software with Claude Code, Codex, Gemini CLI, and Antigravity—works standalone via `uvx` on any Git repo, or with [Orca](https://github.com/stablyai/orca) for multi-worktree orchestration.**
+**Base-anchored offline gates, independent cross-provider review, and optional sandboxed delegation for AI coding agents (Claude Code, Codex, Gemini CLI, and Antigravity)—works standalone via `uvx` on any Git repo, with [Orca](https://github.com/stablyai/orca) optional for multi-worktree orchestration.**
 
 ```mermaid
 flowchart LR
-    P[Planner / Coordinator] --> S[Approved committed spec]
-    S --> I[Scoped implementer]
-    I --> G[Isolated Docker checks]
-    G --> R[Fresh cross-provider review]
+    B[Build normally<br/>any coding agent or editor] --> G[Offline Docker checks<br/>trustship gate]
+    G --> R[Fresh cross-provider review<br/>trustship review + review-gate]
     R --> H[Human merge]
+    D[Optional delegation:<br/>Approved spec → sandbox-worker<br/>or opt-in file-broker] -.-> G
 ```
 
-You describe a task, approve a concrete plan, and review the resulting PR. Orca manages isolated Git worktrees and agent sessions; this kit adds shared instructions, **6 skills**, and a zero-dependency Python runtime (`trustship`) for file-scoped delegation, offline container checks, revision-bound review verification, and session recovery.
+TrustShip is a zero-dependency Python 3.11+ CLI (`trustship`) plus **6 reusable skills**. Use it **standalone** on any plain Git repo with zero committed files (`gate`, `review`, `eval-review`, `decision-brief`), or **adopt** it into a repository for base-anchored policy, optional delegated workers, and crash-safe session recovery.
 
 ---
 
-## How a task works
+## How it works
 
-Suppose you ask, **“Show a weekly total in my habit tracker.”**
+### Default workflow (no committed specs or Orca required)
 
-1. **Agree on what done looks like.** Your coordinator clarifies edge cases (e.g., Monday start, zero for an empty week), writes down an Intent & Invariant spec (objective, acceptance criteria, invariants, and verification commands), and gets your approval.
-2. **Build inside an explicit sandbox.** Orca gives the task its own worktree. A credential-scrubbed `sandbox-worker` (Claude or Codex) implements and iterates against local tests, or an opt-in Claude file-only broker restricts edits to exact approved paths.
-3. **Verify in isolation and get a fresh reading.** Checks run in a clean, offline Docker container (`--network=none`, no host env) using built-in `stdlib`, `python-deps`, or `node` presets (or your own Dockerfile). A fresh reviewer from a different provider (Claude, Codex, or Gemini CLI) checks the complete diff against the spec and test evidence.
-4. **Decide whether to merge.** You get the PR, exact checks run, reviewer findings, and an optional `decision-brief` summarizing open risks—and you make the merge decision.
+1. **Build normally.** Work in Claude Code, Codex, Antigravity, or your editor on a feature branch. No ceremonial spec file is required for direct work.
+2. **Verify in an offline container.** Run `trustship gate` to execute checks inside a disposable `--network=none` Docker container built from the trusted `--base` commit (`stdlib`, `python-deps`, `node` presets, or your own reviewed Dockerfile).
+3. **Get a fresh cross-provider review.** Run `trustship review` (Claude, Codex, or Gemini CLI) to inspect the complete `base..head` diff in a clean session with automatic in-process evidence checks (or run the separate base-pinned `review-gate` CLI on adopted repos).
+4. **Decide whether to merge.** Review the diff, check results, findings, and an optional `decision-brief`—you make the merge decision.
+
+### Optional: delegated workers & multi-worktree orchestration
+
+For larger or riskier changes you want to hand off to a separate agent, commit a short **Intent & Invariant spec** under `specs/` and run either:
+- **`sandbox-worker`** (default): launches Claude or Codex in a prepared checkout with selected host credentials stripped from the environment, letting it iterate against local tests before auditing changed paths afterward.
+- **`plan --confinement file-broker`** (opt-in): uses the Claude MCP file-only broker to enforce exact approved read/write paths with no shell, network, or commits.
+- **[Orca](https://github.com/stablyai/orca)** (optional): manages isolated Git worktrees, terminals, and coordinator/worker sessions across clients.
 
 ### Five failure modes it prevents
 
-- **Branches weakening their own rules** — Policy and gate Dockerfiles are read from the reviewed base commit (`git show <base>:.agents/workflow.json`), never the working tree.
-- **Implementers leaking secrets or wandering out of scope** — `sandbox-worker` strips host credentials before running local test loops, and the opt-in Claude file broker serves approved file tools only (no shell, network, or commits).
-- **Host-only test passes** — `gate` streams a clean Git snapshot into a disposable offline Docker container.
-- **Stale or incomplete AI reviews** — `review-gate` rejects stale commit SHAs, silent model fallbacks, self-review, or unreviewed sensitive files.
-- **Duplicate writers on retry or handoff** — Non-retrying launch receipts and model-free transcript inspection (`session-recover`) prevent overlapping writers.
+- **Branches weakening their own rules** — On adopted repos, policy and gate Dockerfiles are read from the reviewed base commit (`git show <base>:.agents/workflow.json`), never the working tree.
+- **Unchecked worker side effects** — `sandbox-worker` strips selected host env secrets before running local tests in a prepared checkout (retaining `HOME`) and audits changed paths afterward; opt-in `plan --confinement file-broker` enforces exact read/write paths through the Claude MCP broker (no shell, network, or commits).
+- **Host-only test passes** — `gate` builds the image and reads configured commands from the trusted `--base`/`--ref`, then streams working-tree files (omitting ignored files and untracked secrets) into a disposable `--network=none` container. Run from a clean checkout to attribute a pass to a specific commit.
+- **Stale or incomplete AI reviews** — `review-gate` rejects stale commit SHAs, recorded model/session mismatches, self-review, or unreviewed sensitive files (configure custom globs such as `.github/workflows/*` in `sensitive_patterns` when required).
+- **Duplicate writers on retry or handoff** — Non-retrying launch receipts and model-free transcript inspection (`session-recover`) help prevent overlapping writers.
 
 ---
 
 ## The 6 skills at a glance
 
-One standalone skill handles adoption; **5 workflow skills** live inside your repository under `.agents/skills/` with thin discovery wrappers for Claude Code (`.claude/skills/`) and optionally OpenCode (`.opencode/commands/`).
+One standalone skill handles adoption; **5 workflow skills** live inside adopted repositories under `.agents/skills/` with thin discovery wrappers for Claude Code (`.claude/skills/`) and optionally OpenCode (`.opencode/commands/`).
 
 | Skill | Where it lives | What it does |
 | --- | --- | --- |
-| **`setup-trustship`** | Kit repo / Skills CLI (not copied by `init`) | Bootstraps Orca, previews/applies `init`, merges existing instructions, configures checks, and verifies adoption. |
-| **`start-task`** | `.agents/skills/start-task/` | Default coordinator intake. Routes substantive work from discovery through review while keeping questions and tiny edits lightweight. |
-| **`spec-and-delegate`** | `.agents/skills/spec-and-delegate/` | Turns a settled design into a user-approved, committed spec under `specs/` and delegates bounded file-only edits. |
+| **`setup-trustship`** | Kit repo / Skills CLI (not copied by `init`) | Previews/applies `init`, merges existing instructions, configures checks, verifies adoption, and optionally bootstraps Orca. |
+| **`start-task`** | `.agents/skills/start-task/` | Default coordinator intake. Routes substantive work from discovery through checks and review while keeping questions and tiny edits lightweight. |
+| **`spec-and-delegate`** | `.agents/skills/spec-and-delegate/` | Optional delegation flow: turns a settled design into a user-approved, committed spec under `specs/` for `sandbox-worker` or opt-in `file-broker`. |
 | **`review-pr`** | `.agents/skills/review-pr/` | Arranges a fresh, read-only review of the complete `base..head` diff and validates evidence via `review-gate`. |
 | **`project-handoff`** | `.agents/skills/project-handoff/` | Saves a curated checkpoint under `docs/handovers/` and transfers an active task cleanly between clients. |
 | **`session-recover`** | `.agents/skills/session-recover/` | Reads local Claude/Codex JSONL transcripts without model calls and verifies writer exit before taking over a stalled session. |
@@ -53,7 +59,7 @@ Read the [complete skills guide](docs/skills.md) for triggers, inputs/outputs, b
 
 ## What gets added to your repository
 
-Running `init --apply` installs **27 files** by default—zero runtime code, and nothing under `README.md`, `LICENSE`, `docs/`, `tests/`, or `specs/`. Existing files are never overwritten; conflicts are staged under `.tmp/trustship/merge/`.
+Running `init --apply` installs **27 files** by default—the `trustship` package itself stays external unless you pass `--vendor` (only the thin `.agents/workflow.py` launcher and `.agents/skills/session-recover/scripts/session_context.py` ship by default), and `init` never touches `README.md`, `LICENSE`, `docs/`, `tests/`, or `specs/`. Existing target files are not overwritten (`.gitignore` and `.gitattributes` append missing rules, and conflicts are staged under `.tmp/trustship/merge/`, which repeated `--apply` runs refresh).
 
 ```text
 your-repo/
@@ -73,9 +79,13 @@ your-repo/
     └── skills/                      # 5 thin Claude discovery wrappers pointing to .agents/skills/
 ```
 
-**Optional flags:** `--minimal` installs only **3 paths** (`.agents/workflow.json`, `AGENTS.md`, `.gitignore`) for per-user plugin/skill installs (`.claude-plugin/` and `.codex-plugin/`), `--opencode` adds 5 OpenCode command adapters (`.opencode/commands/`), `--pre-push-hook` adds `.githooks/pre-push` (opt-in protected-branch guard), and `--vendor` copies the Python runtime into `.agents/runtime/` (+62 files) so you don't need `uvx` or PyPI at run time.
+**Optional flags:**
+- `--minimal` installs only **3 paths** (`.agents/workflow.json`, `AGENTS.md`, `.gitignore`) for per-user plugin/skill installs (`.claude-plugin/` and `.codex-plugin/`). Minimal mode uses pinned `uvx` for `check`, `gate`, and `review` (full adoption is required for `.agents/workflow.py`, `start`, `status`, and `plan`). See [docs/installed-files.md](docs/installed-files.md) for per-user plugin/skill installation steps.
+- `--opencode` adds 5 OpenCode command adapters (`.opencode/commands/`).
+- `--pre-push-hook` adds `.githooks/pre-push` (opt-in protected-branch guard).
+- `--vendor` copies the `trustship` Python package into `.agents/runtime/` (+62 files) so you don't need `uvx` or PyPI at run time.
 
-See [installed files & CLI reference](docs/installed-files.md) for a file-by-file breakdown and all 18 `.agents/workflow.py` commands.
+See [installed files & CLI reference](docs/installed-files.md) for a file-by-file breakdown and all 18 `trustship` commands.
 
 ---
 
@@ -83,23 +93,30 @@ See [installed files & CLI reference](docs/installed-files.md) for a file-by-fil
 
 ### Option 1: Try standalone checks & review with zero committed files (no Orca required)
 
-Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/). Run base-trusted offline Docker checks or a fresh read-only review on **any plain Git repository** without committing any workflow files:
+Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/) (plus local Docker for `gate`). Run on **any plain Git repository** with a clean tracked tree and at least two commits:
 
 ```sh
-# Offline Docker checks using committed dependency manifests from main
+# 1. Offline Docker checks (stdlib works anywhere; python-deps uses requirements.txt or pyproject.toml project.dependencies at --base)
+uvx trustship@0.1.0 gate --base HEAD~1 --preset stdlib --cmd "python3 -V"
 uvx trustship@0.1.0 gate --base main --preset python-deps --cmd "pytest"
 
-# Fresh read-only diff review + automatic review-gate validation (--dry-run previews with 0 model calls)
-uvx trustship@0.1.0 review --base main --reviewer claude:claude-opus-5-5 --dry-run
+# 2. Preview a fresh read-only diff review (0 model calls; replace claude-opus-5-5 with an exact model ID for your account when dropping --dry-run)
+uvx trustship@0.1.0 review --base HEAD~1 --reviewer claude:claude-opus-5-5 --dry-run
 
-# Benchmark a reviewer against labeled synthetic diffs, or generate an advisory decision brief
+# 3. For a LIVE review on a plain repo, pass --out outside the repo (or ensure .tmp/ is gitignored) so evidence is not left untracked.
+#    For agent-authored diffs, also pass --planner <provider:model> and --implementer-session <id>.
+uvx trustship@0.1.0 review --base main --reviewer claude:<your-model-id> --out /tmp/trustship-review
+
+# 4. Benchmark a reviewer against labeled synthetic diffs, or emit an advisory decision brief from a real review.json
 uvx trustship@0.1.0 eval-review --dry-run
-uvx trustship@0.1.0 decision-brief --base main
+uvx trustship@0.1.0 decision-brief --review /tmp/trustship-review/review.json --gate-status not_run
 ```
 
-### Option 2: Adopt the full workflow in a repository (CLI preview/apply)
+*(Note: `--dry-run` writes no `review.json`. In automation, pass the verified `--gate-status passed|failed` and `--fail-unless-ready` to `decision-brief`. For adopted repos, run the separate base-pinned `review-gate` command before a trusted merge decision.)*
 
-`init` previews by default and only writes with `--apply`:
+### Option 2: Adopt the workflow in a repository (CLI preview/apply)
+
+`init` previews by default and only writes with `--apply` (pass `--minimal` for the 3-path layout):
 
 ```sh
 uvx trustship@0.1.0 init --target ./my-project
@@ -112,13 +129,13 @@ Open your project in **Claude Code, Codex, or OpenCode** and paste:
 
 ```text
 Set up https://github.com/diarsabri/trustship in this project.
-Follow INSTALL.md, install Orca if needed, preserve my existing work,
-and show me what you verified.
+Follow INSTALL.md, preserve my existing work, and show me what you verified.
+(Install Orca only if I need multi-worktree orchestration.)
 ```
 
 Prefer installing the setup skill explicitly? Run `npx skills add diarsabri/trustship --skill setup-trustship --copy`.
 
-### Option 4: Try the mechanics offline (no model account or Orca needed)
+### Option 4: Try the mechanics offline (no model account, Docker, or Orca needed)
 
 ```sh
 git clone https://github.com/diarsabri/trustship
@@ -127,7 +144,7 @@ python3 examples/offline_demo.py
 python3 -m unittest discover -s tests -q
 ```
 
-The offline demo creates a disposable repo, enforces allowed vs. denied file reads/writes, and exercises `review-gate` against policy tampering, stale commits, silent model fallback, and self-review — with zero model calls:
+The offline demo creates a disposable repo, enforces allowed vs. denied file reads/writes, and exercises `review-gate` against policy tampering, stale commits, recorded model mismatch, and self-review — with zero model calls:
 
 ```text
 [scope]       Unlisted read (private.txt): DENIED
@@ -147,11 +164,11 @@ Model calls: 0. Independent model review: not run.
 
 | Surface | Status | Notes |
 | --- | --- | --- |
-| **Planner / Coordinator** | Claude Code or Codex | Configured in `.agents/workflow.json` with exact model IDs. Opt-in experimental Gemini 4 Neon planner via Antigravity (`agy`). |
-| **Implementer** | Sandboxed native worker (`sandbox-worker`) or Claude file-only broker | Lightweight Intent & Invariant specs run via `sandbox-worker` (scrubbed env, full test loop); opt-in `--confinement file-broker` uses the Claude MCP broker. |
-| **Independent Reviewer** | Claude Code, Codex (opt-in), or Gemini CLI (opt-in) | Codex (`codex-review qualify`, macOS/Linux) and Gemini CLI (`gemini-review qualify`, macOS/Linux/Windows) unlock cross-family review. |
+| **Planner / Coordinator** | Claude Code or Codex (coordinators); Gemini CLI or Antigravity (planners) | Configured in `.agents/workflow.json` with exact model IDs. Antigravity (`agy`, Gemini 4 Neon) is opt-in experimental, planner-only. |
+| **Implementer (optional delegation)** | Native `sandbox-worker` (default) or Claude `file-broker` (opt-in) | `sandbox-worker --confinement worktree-sandbox` (default) runs Claude or Codex in a prepared checkout with env scrubbing + post-run path audit (`docker-sandbox` expects an operator-built image with `--network=none`). `plan --confinement file-broker` uses the Claude MCP file-only broker. |
+| **Independent Reviewer** | Claude Code, Codex (opt-in), or Gemini CLI (opt-in) | Codex (`codex-review qualify`, macOS/Linux) and Gemini CLI (`gemini-review qualify`, macOS/Linux/Windows) unlock cross-adapter review. |
 | **OpenCode** | Setup & shared instructions | Confined worker dispatch is not qualified. |
-| **Checks & OS** | macOS, Linux, Windows (native) | Docker runs offline gates with built-in `stdlib`, `python-deps`, and `node` presets (or custom Dockerfiles); `native-check` supports Apple/Xcode host tests on macOS. |
+| **Checks & OS** | macOS, Linux, Windows (native) | Docker runs offline gates (`stdlib`, `python-deps` via `requirements.txt`/`project.dependencies`, `node` via `npm` on `node:22-bookworm-slim`, or custom Dockerfiles); `native-check` supports Apple/Xcode host tests on macOS. |
 
 ---
 
@@ -161,10 +178,10 @@ Browse the [documentation index](docs/README.md) or jump directly to:
 
 | Document | What it covers |
 | --- | --- |
-| [docs/getting-started.md](docs/getting-started.md) | Walk through your first task from setup to human merge. |
-| [docs/setup-reference.md](docs/setup-reference.md) | Detailed setup, Orca bootstrap, manual CLI flags, Antigravity planner handoff, `native-check`, and `migrate`. |
+| [docs/getting-started.md](docs/getting-started.md) | Try standalone `gate`/`review` or walk through your first adopted task to human merge. |
+| [docs/setup-reference.md](docs/setup-reference.md) | Detailed setup, optional Orca bootstrap, manual CLI flags, Antigravity planner handoff, `native-check`, and `migrate`. |
 | [docs/skills.md](docs/skills.md) | Detailed breakdown of all 6 skills: triggers, inputs, outputs, references, and bundled scripts. |
-| [docs/installed-files.md](docs/installed-files.md) | Exact 27-file layout (and 3-path `--minimal` mode), optional flags (`--minimal`, `--opencode`, `--pre-push-hook`, `--vendor`), merge rules, and all 18 CLI commands. |
+| [docs/installed-files.md](docs/installed-files.md) | Exact 27-file layout (and 3-path `--minimal` mode), per-user plugin/skill installs, optional flags, merge rules, and all 18 CLI commands. |
 | [docs/architecture.md](docs/architecture.md) | System design, base-commit policy trust anchor, 3-revision model, runtime pinning, and package module map. |
 | [docs/security.md](docs/security.md) | Confinement boundaries, POSIX/Windows broker mechanics, Docker gate isolation, and explicit threat-model non-goals. |
 | [docs/compatibility.md](docs/compatibility.md) | Supported clients, Antigravity planner limits, OS/Windows caveats, and qualification requirements. |
@@ -173,4 +190,4 @@ Browse the [documentation index](docs/README.md) or jump directly to:
 
 ---
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). [MIT licensed](LICENSE). Independent project by Diar Sabri, built for use with separately installed [Orca](https://github.com/stablyai/orca) and coding-agent CLIs. No affiliation or endorsement is implied.
+See [CONTRIBUTING.md](CONTRIBUTING.md). [MIT licensed](LICENSE). Independent project by Diar Sabri, built for use with separately installed coding-agent CLIs and optional [Orca](https://github.com/stablyai/orca). No affiliation or endorsement is implied.
