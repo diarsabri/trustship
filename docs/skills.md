@@ -3,7 +3,7 @@
 TrustShip is built around **6 skills**:
 
 - **1 standalone setup skill** (`setup-trustship`) used once to adopt the workflow into a repository. It is **not** copied by `init`.
-- **5 project workflow skills** installed into every adopting repository under `.agents/skills/` to handle day-to-day planning, scoped implementation, review, handoffs, and crash/quota recovery.
+- **5 project workflow skills** installed into `.agents/skills/` by full `init --apply` (or installed per user via plugin/Skills CLI when using `init --minimal`) to handle day-to-day planning, optional delegation, review, handoffs, and crash/quota recovery.
 
 ## How skills work across clients
 
@@ -51,7 +51,7 @@ flowchart TD
 
 ## Installed project workflow skills
 
-All five skills below are installed into `.agents/skills/` by `init --apply`.
+All five skills below are installed into `.agents/skills/` by full `init --apply` (`init --minimal` omits them in favor of per-user plugin/skill installs).
 
 ### 1. `start-task`
 
@@ -71,16 +71,15 @@ All five skills below are installed into `.agents/skills/` by `init --apply`.
 ### 2. `spec-and-delegate`
 
 - **Source:** [.agents/skills/spec-and-delegate/SKILL.md](../.agents/skills/spec-and-delegate/SKILL.md)
-- **Purpose:** Turn a settled design into a user-approved, committed spec under `specs/` and run a bounded file-only implementation worker.
-- **When it runs:** After discovery is complete and the coordinator decides to delegate implementation to a cold worker.
+- **Purpose:** Optional delegation flow: turn a settled design into a user-approved, committed spec under `specs/` and run a native `sandbox-worker` (default) or opt-in file-only Claude broker.
+- **When it runs:** After discovery is complete and the coordinator decides to delegate implementation to a separate worker (not needed for direct coordinator work).
 - **What it does:**
-  1. Drafts `specs/<task>.md` from the spec template with exact `read`, `write`, and `sensitive` paths, acceptance criteria, and verification commands.
+  1. Drafts `specs/<task>.md` from the spec template with **Goal**, **Invariants**, **Acceptance criteria**, sensitive-file reasons, and verification commands (plus an optional `agent-task` JSON file list when opting into `plan --confinement file-broker`).
   2. Obtains explicit user approval and commits the spec before any worker launches.
-  3. Runs `workflow.py plan --spec specs/<task>.md --role implementer` to build the manifest and brief under `.tmp/agent-tasks/`.
-  4. Prepares, probes, and launches the scoped Claude bundle in an Orca terminal (using `resume-dispatch` on macOS if Claude pauses on a folder-trust dialog).
-  5. Inspects the complete diff, runs checks in the isolated Docker `gate`, reconciles docs, commits scoped changes, and proceeds to `review-pr`.
+  3. Runs `sandbox-worker` directly from the spec in a prepared clean checkout (env-scrubbed Claude or Codex with local test loops + post-run path audit), OR for opt-in `file-broker`, runs `workflow.py plan --spec specs/<task>.md --role implementer --confinement file-broker` and prepares, probes, and launches the scoped Claude bundle in an Orca terminal (using `resume-dispatch` on macOS if Claude pauses on a folder-trust dialog).
+  4. Inspects the complete diff, runs checks in the isolated Docker `gate`, reconciles docs, commits scoped changes, and proceeds to `review-pr`.
 - **Bundled reference:**
-  - `references/spec-template.md` — Markdown template with `status: draft` frontmatter and the structured `agent-task` JSON routing block (`tier`, `implementer.read/write/sensitive`, `review.read`).
+  - `references/spec-template.md` — Markdown template with `status: draft` frontmatter for Intent & Invariant specs (and an optional `agent-task` JSON block for `file-broker`).
 
 ### 3. `review-pr`
 
@@ -88,10 +87,10 @@ All five skills below are installed into `.agents/skills/` by `init --apply`.
 - **Purpose:** Run a fresh, independent, read-only review of the complete `base..head` diff and validate revision-bound evidence before human merge.
 - **When it runs:** Before opening or merging a PR with meaningful or delegated changes, and again whenever new commits or a changed base invalidate an earlier review.
 - **What it does:**
-  1. Generates the reviewer manifest and frozen inputs (`full.diff`, `changed-paths.txt`, `sensitive-paths.txt`, `base-AGENTS.md`, `coordinator-checks.md`) via `workflow.py plan --role reviewer --base <base>`.
-  2. Prefers an enabled reviewer from a provider different from the planner's (disclosing any fallback in `review.json`).
-  3. Runs the reviewer in a fresh session via the unified `review` CLI, scoped Claude adapter, locally qualified `codex-review run` (macOS/Linux), or cross-platform `gemini-review run`.
-  4. Validates `report.md`, `launch.json`, `review.json`, `sensitive-paths.txt`, and base policy using `review-gate` at the base-pinned runtime version.
+  1. Generates the reviewer manifest and frozen inputs (`full.diff`, `changed-paths.txt`, `sensitive-paths.txt`, `base-AGENTS.md`, and `coordinator-checks.md` when `--coordinator-checks` is passed) via `workflow.py plan --spec specs/<task>.md --role reviewer --base <base>`, or runs standalone `review` directly (with optional `--spec`).
+  2. Prefers an enabled reviewer from an adapter different from the planner's (disclosing any fallback in `review.json`).
+  3. Runs the reviewer in a fresh session via the unified `review` CLI (in-process evidence checks), scoped Claude adapter, locally qualified `codex-review run` (macOS/Linux), or cross-platform `gemini-review run`.
+  4. Validates `report.md`, `launch.json`, `review.json`, `sensitive-paths.txt`, and base policy using the separate base-pinned `review-gate` CLI on adopted repos.
   5. Allows up to `max_fix_rounds` (default `2`) to resolve blockers, then stops for human direction.
 - **Bundled references:**
   - `references/reviewer.md` — Read-only reviewer contract injected into reviewer sessions (evidence requirements, paged reading, verdict schema).

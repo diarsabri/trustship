@@ -40,21 +40,24 @@ the gate snapshot. Explicit `-g` makes the setup skill available across projects
 instead; each target still gets a deliberate adoption.
 
 Node/npm is optional with the temporary-checkout path. Git, uv and Python 3.11+ are
-needed for the helper; the agent can arrange missing prerequisites. Claude Code is
-required for the currently supported implementation worker, Codex can coordinate
-and optionally review after qualification, and OpenCode can perform installation
-without becoming a qualified confined worker. `--coordinator` selects the later
-task provider, not the current setup agent. Inspect the selected profiles and installed provider binaries. Resolve missing
-clients and actual provider preferences before claiming task readiness. A local
-Docker engine runs gates.
+needed for the helper; the agent can arrange missing prerequisites. Claude Code or
+Codex can coordinate (with Gemini CLI and opt-in Antigravity as planners); native
+`sandbox-worker` implementation supports Claude or Codex while opt-in `file-broker`
+implementation requires Claude Code; independent review supports Claude, Codex
+(opt-in, macOS/Linux), and Gemini CLI (opt-in, cross-platform); and OpenCode can
+perform installation without becoming a qualified confined worker. `--coordinator`
+selects the later task provider, not the current setup agent. Inspect the selected
+profiles and installed provider binaries. Resolve missing clients and actual provider
+preferences before claiming task readiness. A local Docker engine runs gates.
 
 ## Existing repositories
 
 The agent inspects repository instructions, code layout, meaningful checks and
 Git status while arranging prerequisites. `prerequisites --check-runtime` remains
 a read-only probe with upstream links. Repository preview/apply do not install
-software; explicit bootstrap handles dependency changes. If Orca cannot be
-installed or opened yet, configuration can proceed, but operational setup remains
+software; explicit bootstrap handles dependency changes. Standalone `gate`, `review`,
+`sandbox-worker`, `eval-review`, and `decision-brief` work without Orca; if Orca
+cannot be installed or opened yet, only Orca multi-worktree orchestration remains
 incomplete.
 
 The agent prepares adoption on a feature branch, preserving unrelated work and
@@ -113,9 +116,6 @@ main checkout and uses the calling checkout’s commit as the base.
 python3 .agents/workflow.py start "Describe what you want to build or change"
 ```
 
-If you still use 0.2.0, launch from the main checkout after it contains your
-adoption commit.
-
 Or run `python3 .agents/workflow.py start` and answer the task question. The helper checks local
 launch prerequisites, registers a missing Orca project, and opens a fresh independent
 worktree from the current committed checkout. It supplies the task and planning
@@ -163,19 +163,22 @@ is off by default, and it never replaces the Claude or Codex coordinator.
    signed-in CLI actually lists. The kit accepts only `gemini-4-neon-low`,
    `gemini-4-neon-medium`, `gemini-4-neon-high` and `gemini-4-neon-xhigh`, and
    only in the planner role. Aliases and unrelated model IDs are rejected.
-3. **Opt in.** For a new project, pass the flag to `init`; it validates the ID
-   before writing any file:
+3. **Opt in.** For a new project, preview with `init` and then re-run with `--apply`;
+   it validates the ID before writing any file:
 
    ```sh
-   trustship init --target ../my-project --coordinator claude \
+   uvx trustship@0.1.0 init --target ./my-project --coordinator claude \
      --antigravity-planner gemini-4-neon-high
+   uvx trustship@0.1.0 init --target ./my-project --coordinator claude \
+     --antigravity-planner gemini-4-neon-high --apply
    ```
 
    The generated `.agents/workflow.json` then has an enabled planner profile with
-   agent `antigravity` and that exact model. An existing project adds the same
-   profile to `roles.planner` through a reviewed configuration change. The
-   installer reports when the existing configuration needs that edit. A proposed
-   or disabled profile is not authority for review; the base policy must enable it.
+   agent `antigravity` and that exact model. Because `init` keeps an existing
+   `.agents/workflow.json` untouched, an existing project adds the same profile to
+   `roles.planner` through a reviewed configuration change. The installer reports when
+   the existing configuration needs that edit. A proposed or disabled profile is not
+   authority for review; the base policy must enable it.
 4. **Keep a Claude or Codex coordinator.** `--coordinator antigravity` and an
    Antigravity `project.coordinator` are rejected. If `project.coordinator` is
    omitted, the launcher uses the first eligible Claude or Codex planner profile
@@ -193,8 +196,9 @@ is off by default, and it never replaces the Claude or Codex coordinator.
    uses baseline quota only. [Google CLI settings](https://antigravity.google/docs/cli/reference#configuration-keys-settingsjson)
 6. **Hand off.** Give the draft to the existing Claude or Codex coordinator. From
    that point the coordinator is responsible for execution: user approval of the
-   spec, the commit, the scoped Claude implementer, trusted checks and a fresh
-   independent review. Antigravity is never the implementer or reviewer.
+   spec (when delegating), implementation (direct, `sandbox-worker`, or opt-in
+   scoped Claude `file-broker`), trusted checks, and a fresh independent review.
+   Antigravity is never the implementer or reviewer.
 
 Review can credit Neon as the planner only when the exact profile is enabled in
 the trusted base policy. The model a session reports is client-reported evidence,
@@ -211,13 +215,19 @@ XCFramework. Preview does not run Xcode or install dependencies.
 
 Use a clean commit in a disposable or dedicated macOS checkout. Review the
 application code, build phases, and dependency setup before running on the
-host. Select an available simulator UUID from `xcrun simctl list devices available`.
-The destination must use `platform=<platform> Simulator,id=<UUID>`. The host
-check uses ad hoc signing so the simulator app keeps its entitlements.
+host. Select an available simulator UUID from `xcrun simctl list devices available`
+(UUID is required for simulator destinations: `platform=<platform> Simulator,id=<UUID>`),
+or pass a validated macOS host target (`platform=macOS` with optional `arch`/`OS`).
+The host check uses ad hoc signing so the simulator app keeps its entitlements.
 
 ```sh
+# iOS Simulator target
 python3 .agents/workflow.py native-check --container App.xcodeproj --scheme App \
   --destination 'platform=iOS Simulator,id=01234567-89AB-CDEF-0123-456789ABCDEF'
+
+# macOS host target
+python3 .agents/workflow.py native-check --container App.xcodeproj --scheme MacApp \
+  --destination 'platform=macOS,arch=arm64'
 ```
 
 Keep the command under coordinator control. Record its JSON output with review
@@ -229,11 +239,11 @@ through the isolated Docker gate and have their own results.
 ## Manual setup or automation
 
 From the parent directory of your project, preview the files the published version
-will add, review the output, then apply the same setup:
+will add, review the output, then apply the same setup (or pass an absolute path):
 
 ```sh
-uvx trustship@0.1.0 init --target ../my-project --coordinator codex
-uvx trustship@0.1.0 init --target ../my-project --coordinator codex --apply
+uvx trustship@0.1.0 init --target ./my-project --coordinator codex
+uvx trustship@0.1.0 init --target ./my-project --coordinator codex --apply
 ```
 
 The Git-tag fallback is `uvx --from git+https://github.com/diarsabri/trustship@v0.1.0 trustship init`.
@@ -241,10 +251,12 @@ Add `--vendor --apply` to keep the runtime in the application.
 
 It detects Python/Node projects and suggests checks without executing them; edit
 exact models in `.agents/workflow.json` afterwards. `init` never replaces an existing
-file: differing ones are listed for a semantic merge, with candidates under
-`.tmp/trustship/merge/`. Add `--vendor` to keep the runtime in
-`.agents/runtime/`. Generated projects use
-their installed launcher; they do not need this repository beside them.
+target file (`.gitignore`/`.gitattributes` append missing rules, `.agents/workflow.json`
+is kept untouched, and differing files are listed in `requires_merge` with candidates
+staged under `.tmp/trustship/merge/`—merge them into the target before reapplying,
+since repeated `--apply` runs refresh the staged candidates). Add `--vendor` to keep
+the runtime in `.agents/runtime/`. Generated projects use their installed launcher;
+they do not need this repository beside them.
 
 You can also pass a local candidate wheel with `uvx --from /absolute/path/to/candidate.whl trustship init`. To keep the runtime source with your application, add `--vendor`. Add `--opencode` for OpenCode commands or `--pre-push-hook` to include the optional protected-branch hook.
 

@@ -1,8 +1,10 @@
 # Install from an existing coding agent
 
 You are the setup agent in the user's existing Claude Code, Codex
-or OpenCode session. The request is to set up this workflow here, including Orca
-when missing. Orca is needed to run the workflow, not to begin its installation.
+or OpenCode session. The request is to set up TrustShip here. Orca is optional—
+standalone `gate`, `review`, `sandbox-worker`, `eval-review`, and `decision-brief`
+work without it; bootstrap Orca only when the user wants multi-worktree orchestration
+and coordinated Orca sessions.
 
 1. Read the target repository's instructions and Git status. Preserve existing
    work. Keep this agent as coordinator while setting up dependencies; do not

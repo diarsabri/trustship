@@ -1,13 +1,15 @@
 ---
 name: setup-trustship
-description: Install and adopt the TrustShip from an existing coding-agent session, including missing Orca setup, merging project instructions and configuring real checks/runtime. Use for initial setup or a deliberate migration.
+description: Install and adopt TrustShip from an existing coding-agent session, including optional Orca setup, merging project instructions and configuring real checks/runtime. Use for initial setup or a deliberate migration.
 ---
 
-# Set up the Orca workflow
+# Set up TrustShip
 
-Make this repository usable with the Orca planning, scoped implementation, isolated
-checks, fresh review and human merge workflow. Inspect the project and adapt the
-kit to it. Ask only for choices you cannot infer from the request and repository.
+Make this repository usable with TrustShip's isolated checks (`gate`), fresh
+cross-provider review (`review` / `review-gate`), optional delegated workers
+(`sandbox-worker` / opt-in `file-broker`), and human merge workflow. Inspect the
+project and adapt the kit to it. Ask only for choices you cannot infer from the
+request and repository.
 
 This skill includes its own [Orca bootstrap helper](scripts/adopt.py). It works without the original starter
 checkout. Resolve helper paths relative to this installed `SKILL.md`; never assume
@@ -16,8 +18,9 @@ scripts at the target repository root already belong to this kit.
 ## Bootstrap dependencies in this session
 
 You can run setup from the user's current Claude Code, Codex or OpenCode session.
-Orca is required to execute the installed workflow, but it need not be present to
-start installation. Keep the current agent as the setup agent. Explain
+Orca is optional—standalone `gate`, `review`, `sandbox-worker`, `eval-review`, and
+`decision-brief` work without it, while Orca is needed for multi-worktree orchestration
+(`start` and Orca terminal dispatch). Keep the current agent as the setup agent. Explain
 [what Orca is](https://github.com/stablyai/orca) briefly when useful.
 
 Ensure uv (including uvx), Git and Python 3.11+ exist, using an existing compatible interpreter or
@@ -63,7 +66,10 @@ blocked and report operational readiness as incomplete.
 
 The setup agent and later task coordinator are different roles. OpenCode can run
 this installation, but the kit's enabled task-coordinator profiles are currently
-Claude/Codex, and the implementation worker requires Claude Code. `--coordinator`
+Claude/Codex (with Gemini CLI and opt-in Antigravity available as planners). Native
+`sandbox-worker` implementation supports Claude or Codex, while opt-in `file-broker`
+implementation requires Claude Code; independent review supports Claude, Codex
+(opt-in, macOS/Linux), and Gemini CLI (opt-in, cross-platform). `--coordinator`
 selects that later task provider, not the agent doing setup. Inspect the project's selected profiles and provider executables. Install missing supported clients within scope
 and resolve actual account preferences with the user when essential. Do not leave
 an unavailable template default silently presented as ready, or enable an
@@ -85,9 +91,11 @@ those intact and work from a clean committed baseline in an isolated checkout;
 use Orca for workspace operations once ready and read its installed CLI guide. Do not stash, discard
 or sweep unrelated changes into an adoption commit. Installing this skill may have
 created untracked skill/lock files; identify them separately from pre-existing work.
-Use the documented Skills CLI `--copy` install mode: gate snapshots require regular
-files. If this skill's own installer-created adapter is a symlink, inspect it and
-convert only that adapter to an equivalent copy; do not remove other project links.
+Use the documented Skills CLI `--copy` install mode: gate snapshots preserve safe
+intra-repo relative symlinks, while `--copy` avoids escaping skill symlinks that the
+gate snapshot refuses. If this skill's own installer-created adapter is an escaping
+symlink, inspect it and convert only that adapter to an equivalent copy; do not remove
+other project links.
 Never launch another writer in an occupied checkout merely to do setup.
 
 ## Install and adapt
