@@ -412,6 +412,11 @@ class PluginManifestTests(unittest.TestCase):
         self.assertEqual(data["repository"], "https://github.com/diarsabri/trustship")
         self._assert_skills_exist(data["skills"], ".codex-plugin/plugin.json")
 
+    def test_minimal_plugin_hint_uses_global_copy_flag(self):
+        self.assertIn("-g --copy", install.PLUGIN_HINTS["skills"])
+        minimal_agents = install.render_minimal_agents_md().decode("utf-8")
+        self.assertIn("npx skills add diarsabri/trustship -g --copy", minimal_agents)
+
 
 if __name__ == "__main__":
     unittest.main()

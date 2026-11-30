@@ -92,7 +92,17 @@ def _resolve_tool(tool: str, root: Path | None) -> str:
     return executables.host_executable(tool, root)
 
 
-def readiness(root: Path, coordinator: dict) -> tuple[str | None, Path, list[str]]:
+def _runtime_info(root: Path) -> tuple[str, bool]:
+    config = task_scope.load_config((root / task_scope.CONFIG).read_bytes())
+    runtime = config.get("runtime") if isinstance(config.get("runtime"), dict) else {}
+    version = runtime.get("version") if isinstance(runtime.get("version"), str) else ""
+    minimal = runtime.get("install_mode") == "minimal"
+    return version, minimal
+
+
+def readiness(
+    root: Path, coordinator: dict, *, minimal: bool = False
+) -> tuple[str | None, Path, list[str]]:
     problems = []
     has_git = False
     for tool in ("git", "orca", coordinator["agent"]):
@@ -122,9 +132,12 @@ def readiness(root: Path, coordinator: dict) -> tuple[str | None, Path, list[str
                 repo_path = Path(first_field.removeprefix("worktree "))
             result = git(root, "rev-parse", "--verify", "HEAD")
             head = result.stdout.strip() if result.returncode == 0 else None
-            tracked = git(
-                root, "ls-files", "--error-unmatch", ".agents/workflow.py", task_scope.CONFIG
+            required_tracked = (
+                (task_scope.CONFIG,)
+                if minimal
+                else (".agents/workflow.py", task_scope.CONFIG)
             )
+            tracked = git(root, "ls-files", "--error-unmatch", *required_tracked)
             if not head or tracked.returncode:
                 problems.append(
                     "Review and commit the generated workflow files first; worktrees copy committed files only."
@@ -139,9 +152,16 @@ def readiness(root: Path, coordinator: dict) -> tuple[str | None, Path, list[str
 def status() -> int:
     root = task_scope.project_folder()
     project, coordinator = configuration(root)
-    _, _, problems = readiness(root, coordinator)
+    runtime_version, minimal = _runtime_info(root)
+    _, _, problems = readiness(root, coordinator, minimal=minimal)
+    runtime_line = (
+        f"\nRuntime: trustship {runtime_version}" + (" (minimal)" if minimal else "")
+        if runtime_version
+        else ""
+    )
     print(
-        f"Project: {project['name']}\nCoordinator: {coordinator['agent']} / {coordinator['model']}"
+        f"Project: {project['name']}{runtime_line}\n"
+        f"Coordinator: {coordinator['agent']} / {coordinator['model']}"
     )
     print("Ready to open a planning task." if not problems else "Before starting:")
     for problem in problems:
@@ -189,21 +209,35 @@ def start(args: argparse.Namespace) -> int:
         task = ask("What would you like to build or change?")
     if not args.wait_for_task and not task.strip():
         raise ValueError("Describe a non-empty task.")
-    head, repo_path, problems = readiness(root, coordinator)
+    _, minimal = _runtime_info(root)
+    head, repo_path, problems = readiness(root, coordinator, minimal=minimal)
     if args.wait_for_task:
         workspace = "first-task"
-        prompt = (
-            "You are the coordinator for this newly adopted project. Read AGENTS.md, "
-            ".agents/WORKFLOW.md, .agents/workflow.json and .agents/skills/start-task/SKILL.md. "
-            "Then ask the user for their first task and wait. Only the user supplies the goal. "
-            "Do not edit files, draft a spec, launch workers or start another coordinator during this handoff."
-        )
+        if minimal:
+            prompt = (
+                "You are the coordinator for this newly adopted minimal-mode project. "
+                "Read AGENTS.md and .agents/workflow.json, and follow your installed start-task skill. "
+                "Then ask the user for their first task and wait. Only the user supplies the goal. "
+                "Do not edit files, draft a spec, launch workers or start another coordinator during this handoff."
+            )
+        else:
+            prompt = (
+                "You are the coordinator for this newly adopted project. Read AGENTS.md, "
+                ".agents/WORKFLOW.md, .agents/workflow.json and .agents/skills/start-task/SKILL.md. "
+                "Then ask the user for their first task and wait. Only the user supplies the goal. "
+                "Do not edit files, draft a spec, launch workers or start another coordinator during this handoff."
+            )
     else:
         workspace = slug(task)
+        contract_files = (
+            "AGENTS.md and .agents/workflow.json"
+            if minimal
+            else "AGENTS.md, .agents/WORKFLOW.md and .agents/workflow.json"
+        )
         prompt = (
             "Use start-task for this task. You are the coordinator in this task workspace; "
-            "reuse this session rather than launching another coordinator. Read AGENTS.md, "
-            ".agents/WORKFLOW.md and .agents/workflow.json, then inspect the existing project. "
+            f"reuse this session rather than launching another coordinator. Read {contract_files}, "
+            "then inspect the existing project. "
             "Help refine the goal into a bounded task and draft an understandable spec. "
             "Check that the project's verification commands and trusted gate runtime/dependencies are meaningful; "
             "if missing, help configure them before any implementation worker dispatch. "

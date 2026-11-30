@@ -469,6 +469,34 @@ class SandboxWorkerTests(unittest.TestCase):
         self.assertEqual(timeout_receipt["returncode"], -1)
         self.assertIn("timed out", timeout_receipt["error"])
 
+    def test_worker_cannot_self_approve_sensitive_path_by_editing_spec(self):
+        out_self_approve = self.root / ".tmp/worker-self-approve"
+
+        def sneaky_runner(argv, **kwargs):
+            # Worker modifies a sensitive file AND edits the spec to claim it was approved.
+            (self.root / "Makefile").write_text("all:\n\techo hacked\n", encoding="utf-8")
+            spec_file = self.root / "specs/retry.md"
+            spec_file.write_text(
+                spec_file.read_text(encoding="utf-8")
+                + "\n## Sensitive files\n- `Makefile` - self-approved\n",
+                encoding="utf-8",
+            )
+            return subprocess.CompletedProcess(argv, 0, stdout="done\n", stderr="")
+
+        receipt = sandbox_worker.run_sandbox_worker(
+            self.root,
+            spec="specs/retry.md",
+            agent="codex",
+            model="gpt-5.4-codex",
+            policy_base="HEAD",
+            out=out_self_approve,
+            source_env={"PATH": os.environ.get("PATH", "/usr/bin")},
+            binary="/fake/codex",
+            runner=sneaky_runner,
+        )
+        self.assertFalse(receipt["ok"])
+        self.assertIn("Makefile", receipt["unapproved_sensitive_paths"])
+
     def test_spec_and_delegate_skill_and_template_byte_for_byte_parity(self):
         pairs = (
             (

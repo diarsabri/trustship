@@ -482,6 +482,7 @@ def run_sandbox_worker(
     spec: str,
     agent: str,
     model: str,
+    policy_base: str | None = None,
     out: Path | None = None,
     confinement: str = DEFAULT_CONFINEMENT,
     keep_env: Iterable[str] = (),
@@ -510,12 +511,23 @@ def run_sandbox_worker(
         raise ValueError("--timeout must be a positive integer number of seconds")
 
     intent = task_plan.parse_intent_spec(spec_path)
+    # Snapshot approved sensitive paths from the spec BEFORE the worker executes
+    # so a worker cannot self-approve sensitive paths by editing the spec file.
+    approved_sensitive = _approved_sensitive_from_spec(spec_path)
     keep_tuple = parse_keep_env(keep_env)
     clean_env, scrubbed_env_keys = scrub_environment(source_env, keep_tuple)
 
     base_sha = _git_text(resolved_root, "rev-parse", "HEAD").strip()
     if not _FULL_SHA_RE.fullmatch(base_sha):
         raise ValueError("Checkout HEAD is not a valid commit SHA")
+    if policy_base is not None:
+        policy_base_sha = _git_text(
+            resolved_root, "rev-parse", "--verify", f"{policy_base}^{{commit}}"
+        ).strip()
+        if not _FULL_SHA_RE.fullmatch(policy_base_sha):
+            raise ValueError(f"--base ref did not resolve to a valid commit SHA: {policy_base!r}")
+    else:
+        policy_base_sha = base_sha
     baseline_clean = is_clean_baseline(resolved_root)
 
     out_dir = (
@@ -642,9 +654,8 @@ def run_sandbox_worker(
     )
 
     protected_controls = [p for p in changed_paths if is_protected_control(p)]
-    sensitive_patterns = _trusted_sensitive_patterns(resolved_root, base_sha)
+    sensitive_patterns = _trusted_sensitive_patterns(resolved_root, policy_base_sha)
     detected_sensitive = policy.sensitive_paths(changed_paths, sensitive_patterns)
-    approved_sensitive = _approved_sensitive_from_spec(spec_path)
     unapproved_sensitive = [p for p in detected_sensitive if p not in approved_sensitive]
 
     policy_violations: list[str] = []
@@ -748,6 +759,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Exact versioned model ID validated via providers.py",
     )
     parser.add_argument(
+        "--base",
+        default=None,
+        help="Optional trusted base ref for sensitive-pattern policy lookup (default: starting HEAD)",
+    )
+    parser.add_argument(
         "--out",
         type=Path,
         default=None,
@@ -794,6 +810,7 @@ def main(argv: list[str] | None = None) -> int:
             spec=args.spec,
             agent=args.agent,
             model=args.model,
+            policy_base=args.base,
             out=args.out,
             confinement=args.confinement,
             keep_env=args.keep_env,
