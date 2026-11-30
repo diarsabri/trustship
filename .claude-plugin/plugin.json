@@ -1,0 +1,27 @@
+{
+  "name": "trustship",
+  "version": "0.1.0",
+  "description": "Base-anchored offline gates, independent cross-provider review, and sandboxed workflows for AI coding agents.",
+  "author": {
+    "name": "diarsabri",
+    "url": "https://github.com/diarsabri"
+  },
+  "homepage": "https://github.com/diarsabri/trustship",
+  "repository": "https://github.com/diarsabri/trustship",
+  "license": "MIT",
+  "keywords": [
+    "orca",
+    "agent-workflow",
+    "code-review",
+    "scoped-workers",
+    "guardrails"
+  ],
+  "skills": [
+    "./.agents/skills/start-task",
+    "./.agents/skills/spec-and-delegate",
+    "./.agents/skills/review-pr",
+    "./.agents/skills/project-handoff",
+    "./.agents/skills/session-recover",
+    "./skills/setup-trustship"
+  ]
+}

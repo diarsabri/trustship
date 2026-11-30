@@ -1,0 +1,3 @@
+# TrustShip
+.tmp/
+.agents/runtime/**/__pycache__/

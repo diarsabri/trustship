@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77"]  # PEP 639 license fields
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "trustship"
+dynamic = ["version"]
+description = "Base-anchored offline gates, independent cross-provider review, and sandboxed workflows for AI coding agents."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = []
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: OS Independent",
+  "Topic :: Software Development :: Quality Assurance",
+]
+
+[project.urls]
+Homepage = "https://github.com/diarsabri/trustship"
+
+[project.scripts]
+trustship = "trustship.cli:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "trustship.__version__"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+trustship = ["*.json", "*.Dockerfile", "template/**/*"]

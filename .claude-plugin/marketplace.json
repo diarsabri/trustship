@@ -1,0 +1,42 @@
+{
+  "name": "trustship",
+  "owner": {
+    "name": "diarsabri",
+    "url": "https://github.com/diarsabri"
+  },
+  "metadata": {
+    "description": "Self-hosted marketplace for TrustShip skills and guardrails.",
+    "version": "0.1.0",
+    "homepage": "https://github.com/diarsabri/trustship"
+  },
+  "plugins": [
+    {
+      "name": "trustship",
+      "source": "./",
+      "description": "Base-anchored offline gates, independent cross-provider review, and sandboxed workflows for AI coding agents.",
+      "version": "0.1.0",
+      "author": {
+        "name": "diarsabri",
+        "url": "https://github.com/diarsabri"
+      },
+      "homepage": "https://github.com/diarsabri/trustship",
+      "repository": "https://github.com/diarsabri/trustship",
+      "license": "MIT",
+      "keywords": [
+        "orca",
+        "agent-workflow",
+        "code-review",
+        "scoped-workers",
+        "guardrails"
+      ],
+      "skills": [
+        "./.agents/skills/start-task",
+        "./.agents/skills/spec-and-delegate",
+        "./.agents/skills/review-pr",
+        "./.agents/skills/project-handoff",
+        "./.agents/skills/session-recover",
+        "./skills/setup-trustship"
+      ]
+    }
+  ]
+}
