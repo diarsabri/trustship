@@ -725,8 +725,13 @@ class ReviewGateTests(unittest.TestCase):
             self.assertIn("pyproject.toml (deleted)", res.stderr)
 
             # Complete sensitive-paths but incomplete record.sensitive_files_reviewed fails.
-            all_sensitive = ["Makefile", "docs/secret-token.md", "pyproject.toml (deleted)"]
-            res = run_gate(all_sensitive, ["Makefile", "docs/secret-token.md"])
+            all_sensitive = [
+                ".agents/workflow.json",
+                "Makefile",
+                "docs/secret-token.md",
+                "pyproject.toml (deleted)",
+            ]
+            res = run_gate(all_sensitive, [".agents/workflow.json", "Makefile", "docs/secret-token.md"])
             self.assertNotEqual(res.returncode, 0)
             self.assertIn("sensitive files not reviewed", res.stderr)
             self.assertIn("pyproject.toml (deleted)", res.stderr)
@@ -741,7 +746,12 @@ class ReviewGateTests(unittest.TestCase):
             self.assertEqual(res.returncode, 0, res.stderr)
 
             # Plain deleted filename (without " (deleted)") is also accepted when consistent.
-            plain_sensitive = ["Makefile", "docs/secret-token.md", "pyproject.toml"]
+            plain_sensitive = [
+                ".agents/workflow.json",
+                "Makefile",
+                "docs/secret-token.md",
+                "pyproject.toml",
+            ]
             res = run_gate(plain_sensitive, plain_sensitive)
             self.assertEqual(res.returncode, 0, res.stderr)
 

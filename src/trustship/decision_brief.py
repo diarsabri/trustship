@@ -300,7 +300,7 @@ def _inspect_worker_receipt(
 def route_decision(
     review_record: dict[str, Any] | None,
     review_gate_errors: list[str] | None = None,
-    gate_status: str = "passed",
+    gate_status: str = "not_run",
     gate_details: dict[str, Any] | None = None,
     worker_receipt: dict[str, Any] | None = None,
     fix_round: int = 0,
@@ -439,13 +439,13 @@ def route_decision(
                 "open blocking finding(s) remain"
             )
 
-        if verdict == "pass" and "coverage" in review_record:
+        if verdict == "pass":
             raw_coverage = review_record.get("coverage")
             if not isinstance(raw_coverage, dict):
-                escalation_reasons.append("Malformed coverage block in review record")
+                escalation_reasons.append("Missing or malformed coverage block in review record")
             else:
                 for cov_field in ("complete_diff", "acceptance_criteria", "test_evidence"):
-                    if cov_field in raw_coverage and raw_coverage.get(cov_field) is not True:
+                    if raw_coverage.get(cov_field) is not True:
                         escalation_reasons.append(
                             f"Incomplete review coverage on passing verdict: {cov_field}"
                         )
@@ -998,7 +998,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--gate-status",
         choices=list(VALID_GATE_STATUSES),
         default=None,
-        help="Isolated gate outcome (default: gate_details.status if present, else 'passed')",
+        help="Isolated gate outcome (default: gate_details.status if present, else 'not_run')",
     )
     parser.add_argument(
         "--gate-json",
@@ -1137,7 +1137,7 @@ def main(argv: list[str] | None = None) -> int:
         elif gate_details is not None and isinstance(gate_details.get("status"), str):
             effective_gate_status = gate_details["status"]
         else:
-            effective_gate_status = "passed"
+            effective_gate_status = "not_run"
 
         brief = route_decision(
             review_record,
