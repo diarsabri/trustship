@@ -23,7 +23,7 @@ from typing import Any
 
 from trustship import executables, policy, providers, task_plan, task_scope
 
-SUPPORTED_AGENTS = ("claude", "codex", "gemini", "antigravity")
+SUPPORTED_AGENTS = ("claude", "codex", "gemini")
 CONFINEMENTS = ("worktree-sandbox", "docker-sandbox")
 DEFAULT_CONFINEMENT = "worktree-sandbox"
 DEFAULT_TIMEOUT = 1800
@@ -233,9 +233,7 @@ def validate_agent_and_model(agent: str, model: str) -> providers.ProviderAdapte
     adapter = providers.get_provider(agent)
     if adapter is None:
         raise ValueError(f"Provider adapter for {agent!r} is not registered")
-    # Antigravity models are validated against its planner effort pattern until a separate role pattern exists.
-    model_role = "planner" if agent == "antigravity" else None
-    if not providers.exact_model(agent, model, role=model_role):
+    if not providers.exact_model(agent, model):
         raise ValueError(
             f"Exact versioned model ID required for {agent!r}; rejected {model!r}"
         )
@@ -340,17 +338,6 @@ def build_agent_argv(
                 "--approval-mode",
                 "auto_edit",
             ]
-        if agent == "antigravity":
-            return [
-                binary,
-                "--print",
-                "--model",
-                model,
-                "--mode",
-                "accept-edits",
-                "--sandbox",
-                "--disable-slash-commands",
-            ]
         raise ValueError(f"Unsupported sandbox worker agent {agent!r}")
 
     # docker-sandbox wraps the native CLI inside an isolated container mounted at /workspace.
@@ -393,17 +380,6 @@ def build_agent_argv(
             model,
             "--approval-mode",
             "auto_edit",
-        ]
-    elif agent == "antigravity":
-        inner = [
-            "agy",
-            "--print",
-            "--model",
-            model,
-            "--mode",
-            "accept-edits",
-            "--sandbox",
-            "--disable-slash-commands",
         ]
     else:
         raise ValueError(f"Unsupported sandbox worker agent {agent!r}")

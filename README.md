@@ -6,13 +6,13 @@
 
 [![PyPI](https://img.shields.io/pypi/v/trustship?color=34d399&label=pypi)](https://pypi.org/project/trustship/)
 [![Python](https://img.shields.io/badge/python-3.11%2B-38bdf8)](https://www.python.org/)
-[![Dependencies](https://img.shields.io/badge/dependencies-zero-a78bfa)](pyproject.toml)
-[![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-fbbf24)](docs/compatibility.md)
-[![License](https://img.shields.io/badge/license-MIT-94a3b8)](LICENSE)
+[![Dependencies](https://img.shields.io/badge/dependencies-zero-a78bfa)](https://github.com/diarsabri/trustship/blob/v0.1.1/pyproject.toml)
+[![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-fbbf24)](https://github.com/diarsabri/trustship/blob/v0.1.1/docs/compatibility.md)
+[![License](https://img.shields.io/badge/license-MIT-94a3b8)](https://github.com/diarsabri/trustship/blob/v0.1.1/LICENSE)
 
 <br/>
 
-![TrustShip workflow: Build normally, Offline Docker gate, Fresh review, Human merge](docs/assets/workflow.svg)
+![TrustShip workflow: Build normally, Offline Docker gate, Fresh review, Human merge](https://raw.githubusercontent.com/diarsabri/trustship/v0.1.1/docs/assets/workflow.svg)
 
 </div>
 
@@ -30,7 +30,7 @@ AI coding loops rarely fail loudly—they fail quietly in five repeatable ways:
 - **Unchecked worker edits:** Optional delegated workers (`sandbox-worker`) run with selected host secrets stripped and audit changed paths afterward—or use opt-in `file-broker` mode to restrict Claude to exact approved files with no shell.
 - **Overlapping writers after crashes or handoffs:** Non-retrying launch receipts and model-free transcript inspection (`session-recover`) help you verify the old session stopped before taking over.
 
-For exact confinement boundaries and what TrustShip does *not* guarantee, see the [security model](docs/security.md).
+For exact confinement boundaries and what TrustShip does *not* guarantee, see the [security model](https://github.com/diarsabri/trustship/blob/v0.1.1/docs/security.md).
 
 ---
 
@@ -65,7 +65,7 @@ uvx trustship@0.1.1 review --base "$BASE" --reviewer "claude:$MODEL" --dry-run
 uvx trustship@0.1.1 eval-review --dry-run
 ```
 
-See [docs/getting-started.md](docs/getting-started.md) for live review flags, `decision-brief`, and `python-deps`/`node` presets.
+See [docs/getting-started.md](https://github.com/diarsabri/trustship/blob/v0.1.1/docs/getting-started.md) for live review flags, `decision-brief`, and `python-deps`/`node` presets.
 
 ### 2. Try the safety checks offline (no API keys, Docker, or Orca)
 
@@ -127,7 +127,7 @@ your-repo/
 └── .claude/skills/        # Thin Claude discovery wrappers
 ```
 
-**Optional flags:** `--minimal` (3 files total, pair with per-user plugin/skill installs), `--opencode` (+5 OpenCode commands), `--pre-push-hook` (opt-in branch guard), `--vendor` (bundle the Python package offline in `.agents/runtime/`). See [docs/installed-files.md](docs/installed-files.md) for the full file inventory and all 18 CLI commands.
+**Optional flags:** `--minimal` (3 files total, pair with per-user plugin/skill installs), `--opencode` (+5 OpenCode commands), `--pre-push-hook` (opt-in branch guard), `--vendor` (bundle the Python package offline in `.agents/runtime/`). See [docs/installed-files.md](https://github.com/diarsabri/trustship/blob/v0.1.1/docs/installed-files.md) for the full file inventory and all 18 CLI commands.
 
 ---
 
@@ -142,7 +142,7 @@ your-repo/
 | **`project-handoff`** | Save a clean checkpoint under `docs/handovers/` when switching tools or sessions. |
 | **`session-recover`** | Inspect stalled Claude/Codex transcripts locally (0 model calls) and verify exit before takeover. |
 
-See [docs/skills.md](docs/skills.md) for triggers, scripts, and references.
+See [docs/skills.md](https://github.com/diarsabri/trustship/blob/v0.1.1/docs/skills.md) for triggers, scripts, and references.
 
 ---
 
@@ -150,30 +150,30 @@ See [docs/skills.md](docs/skills.md) for triggers, scripts, and references.
 
 | Surface | Support |
 | --- | --- |
-| **Coordinators / Planners** | Claude Code, Codex (coordinators); Gemini CLI, Antigravity (planners — Antigravity is opt-in experimental) |
-| **Delegated workers (optional)** | `sandbox-worker` (Claude, Codex, Gemini CLI, or Antigravity, default); `file-broker` (Claude MCP file-only broker, opt-in) |
+| **Coordinators / Planners** | Claude Code, Codex (coordinators); Gemini CLI, Antigravity (planners — Antigravity is opt-in experimental, planner-only) |
+| **Delegated workers (optional)** | `sandbox-worker` (Claude, Codex, or Gemini CLI, default); `file-broker` (Claude MCP file-only broker, opt-in) |
 | **Independent reviewers** | Claude Code, Codex (opt-in, macOS/Linux), Gemini CLI (opt-in, macOS/Linux/Windows) |
 | **OpenCode** | Setup and shared instructions (confined workers not qualified) |
 | **Platforms & checks** | macOS, Linux, Windows (native); Docker offline gates + macOS/Xcode `native-check` |
 
-See [docs/compatibility.md](docs/compatibility.md) for exact limits and local qualification steps.
+See [docs/compatibility.md](https://github.com/diarsabri/trustship/blob/v0.1.1/docs/compatibility.md) for exact limits and local qualification steps.
 
 ---
 
 ## Documentation
 
-Browse [docs/README.md](docs/README.md) or jump directly to:
+Browse [docs/README.md](https://github.com/diarsabri/trustship/blob/v0.1.1/docs/README.md) or jump directly to:
 
-- [docs/getting-started.md](docs/getting-started.md) — First standalone check/review or adopted task
-- [docs/setup-reference.md](docs/setup-reference.md) — Detailed setup, Orca bootstrap, Antigravity, `native-check`, `migrate`
-- [docs/skills.md](docs/skills.md) — All 6 skills in detail
-- [docs/installed-files.md](docs/installed-files.md) — File inventory, `--minimal` mode, and all 18 CLI commands
-- [docs/architecture.md](docs/architecture.md) — Design principles, version pinning, and module map
-- [docs/security.md](docs/security.md) — Threat model, confinement mechanics, and explicit non-goals
-- [docs/compatibility.md](docs/compatibility.md) — Provider matrix, OS caveats, and qualification
-- [docs/validation.md](docs/validation.md) — Automated tests, Docker self-tests, and CI coverage
-- [INSTALL.md](INSTALL.md) — Agent-facing installation instructions
+- [docs/getting-started.md](https://github.com/diarsabri/trustship/blob/v0.1.1/docs/getting-started.md) — First standalone check/review or adopted task
+- [docs/setup-reference.md](https://github.com/diarsabri/trustship/blob/v0.1.1/docs/setup-reference.md) — Detailed setup, Orca bootstrap, Antigravity, `native-check`, `migrate`
+- [docs/skills.md](https://github.com/diarsabri/trustship/blob/v0.1.1/docs/skills.md) — All 6 skills in detail
+- [docs/installed-files.md](https://github.com/diarsabri/trustship/blob/v0.1.1/docs/installed-files.md) — File inventory, `--minimal` mode, and all 18 CLI commands
+- [docs/architecture.md](https://github.com/diarsabri/trustship/blob/v0.1.1/docs/architecture.md) — Design principles, version pinning, and module map
+- [docs/security.md](https://github.com/diarsabri/trustship/blob/v0.1.1/docs/security.md) — Threat model, confinement mechanics, and explicit non-goals
+- [docs/compatibility.md](https://github.com/diarsabri/trustship/blob/v0.1.1/docs/compatibility.md) — Provider matrix, OS caveats, and qualification
+- [docs/validation.md](https://github.com/diarsabri/trustship/blob/v0.1.1/docs/validation.md) — Automated tests, Docker self-tests, and CI coverage
+- [INSTALL.md](https://github.com/diarsabri/trustship/blob/v0.1.1/INSTALL.md) — Agent-facing installation instructions
 
 ---
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). [MIT licensed](LICENSE). Independent project by Diar Sabri; built for use with separately installed coding-agent CLIs and optional [Orca](https://github.com/stablyai/orca). No affiliation or endorsement is implied.
+See [CONTRIBUTING.md](https://github.com/diarsabri/trustship/blob/v0.1.1/CONTRIBUTING.md). [MIT licensed](https://github.com/diarsabri/trustship/blob/v0.1.1/LICENSE). Independent project by Diar Sabri; built for use with separately installed coding-agent CLIs and optional [Orca](https://github.com/stablyai/orca). No affiliation or endorsement is implied.

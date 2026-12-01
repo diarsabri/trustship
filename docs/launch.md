@@ -4,19 +4,25 @@ Draft for the maintainer to edit and post on LinkedIn. Nothing in the tooling pu
 
 ---
 
-After 10 months of building real projects with coding agents (Claude Code, Codex, Gemini CLI, and Antigravity), I stopped worrying about prompt tricks and started engineering around the actual ways agent loops silently fail.
+The scariest bug in AI coding loops isn't a syntax error—it's a "passing" review that never actually checked your PR.
 
-Four failure modes bit me repeatedly:
+Over the last 10 months of building real projects with Claude Code, Codex, and Gemini, the same silent failure modes kept biting me:
+- A branch relaxing its own test rules or Dockerfile before running checks.
+- Host tests passing only because of local `.env` files or ambient dependencies.
+- An AI reviewer signing off on a stale commit, a truncated diff, or unreviewed CI/workflow files.
 
-1. **A branch can quietly weaken its own rules.** If your workflow reads its config or test Dockerfile from the working tree, an agent branch can relax checks or policy before running them. Fix: read `.agents/workflow.json` and gate build inputs strictly from the reviewed base commit (`git show <base>:`), never the working tree.
-2. **"Passing" AI reviews that didn't actually review the PR.** I kept seeing reviews pass on truncated diffs, stale commits after a late fix, or recorded model/session mismatches. Fix: a fresh read-only `review` CLI (with in-process evidence checks, explicit structured coverage, and optional cross-provider adapter selection across Claude, Codex, and Gemini CLI) plus base-pinned `review-gate` on adopted repos, failing closed on stale SHAs or unreviewed sensitive files, and `eval-review` to benchmark reviewer recall on labeled synthetic diffs.
-3. **"Works on my host" passes hiding broken commits.** Host tests silently pick up `.env` files, untracked fixtures, and ambient dependencies. Fix: build the gate image (using network only when uncached) and commands from the trusted base commit, then stream the repo (with pattern-based secret exclusions) into a disposable `--network=none`, read-only Docker container (`gate`) with built-in `stdlib`, `python-deps`, and `node` presets and zero host bind mounts or forwarded env—warning on dirty trees and offering `--clean` to verify a specific commit.
-4. **Uncertain dispatch retries spawning duplicate writers.** Retrying a timed-out launch or switching clients mid-task without verifying the first writer exited corrupts worktrees fast. Fix: non-retrying launch receipts, env-scrubbed `sandbox-worker` runs with post-run path audits, and a model-free JSONL transcript reader (`session-recover`) to inspect and safely hand off exact Claude/Codex sessions.
+So I extracted my own safety harness and open-sourced it as **TrustShip** — a zero-dependency Python 3.11+ CLI (macOS, Linux, Windows) that sits around whatever coding agent you already use:
 
-I've open-sourced the harness as **TrustShip** — pure Python 3.11+ standard library, tested across macOS, Linux, and Windows, with 6 shared skills, a 3-path `--minimal` install mode, and an explicit threat model (including what it does *not* guarantee).
+1. **Offline container gate (`trustship gate`):** Builds from your reviewed base branch (`git show <base>:`) and runs checks inside a disposable `--network=none` container with zero host env or bind mounts.
+2. **Fresh read-only review (`trustship review`):** Opens a clean second-opinion session (ideally from a different provider) and fails closed on stale SHAs, missing coverage, or unreviewed sensitive files.
+3. **Optional delegated workers (`sandbox-worker` / `file-broker`):** Env-scrubbed workers with pre-launch rule freezing and post-run path audits—plus `session-recover` to inspect stalled sessions locally without spending tokens.
 
-No ceremonial specs, no Orca, and no committed config files required to start: work normally in whatever coding agent you already use, then run `uvx trustship gate`, `review`, `eval-review`, and `decision-brief` standalone on any plain Git repo. Full repo adoption and Orca multi-worktree orchestration are completely optional.
+You don't need any config files or extra apps to try it on any Git repo:
 
-Repo & offline demo (no API keys needed): https://github.com/diarsabri/trustship
+```sh
+uvx trustship@0.1.1 review --base HEAD~1 --dry-run
+```
 
-MIT licensed. Curious what silent failure modes others have hit running multi-agent loops in practice.
+Repo + zero-key offline demo (shows tampered policy, stale commit, and self-review rejection in 2 seconds): https://github.com/diarsabri/trustship
+
+MIT licensed. Curious what silent failure modes others have hit shipping with coding agents.
