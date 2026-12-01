@@ -367,6 +367,27 @@ def _write_no_symlink(path: Path, data: str | bytes) -> None:
         path.write_text(data, encoding="utf-8", newline="\n")
 
 
+def _copy_no_symlink(src: Path, dst: Path) -> None:
+    if dst.is_symlink():
+        raise ValueError(f"Refusing to overwrite symlinked artifact: {dst}")
+    shutil.copyfile(src, dst)
+
+
+def _validate_explicit_out(raw_out: Path) -> Path:
+    """Reject symlinked --out paths and symlinked ancestors (allowing OS system prefixes)."""
+    abs_out = raw_out if raw_out.is_absolute() else (Path.cwd() / raw_out)
+    # Allow OS-managed symlink prefixes of cwd or system tempdir (e.g., macOS /var -> /private/var).
+    allowed_resolved = set()
+    for base in (Path.cwd().resolve(), Path(tempfile.gettempdir()).resolve()):
+        allowed_resolved.add(base)
+        allowed_resolved.update(base.parents)
+    for candidate in (abs_out, *abs_out.parents):
+        if candidate.is_symlink():
+            if candidate == abs_out or candidate.resolve() not in allowed_resolved:
+                raise ValueError(f"Review output path contains a symlink component: {candidate}")
+    return abs_out.resolve()
+
+
 def write_frozen_evidence(
     out: Path,
     *,
@@ -405,20 +426,12 @@ def write_frozen_evidence(
 
     if spec_path is not None:
         spec_dest = out / "spec.md"
-        spec_dest.write_text(
-            spec_path.read_text(encoding="utf-8", errors="replace"),
-            encoding="utf-8",
-            newline="\n",
-        )
+        _write_no_symlink(spec_dest, spec_path.read_text(encoding="utf-8", errors="replace"))
         paths["spec"] = spec_dest
 
     if checks_path is not None:
         checks_dest = out / "coordinator-checks.md"
-        checks_dest.write_text(
-            checks_path.read_text(encoding="utf-8", errors="replace"),
-            encoding="utf-8",
-            newline="\n",
-        )
+        _write_no_symlink(checks_dest, checks_path.read_text(encoding="utf-8", errors="replace"))
         paths["checks"] = checks_dest
 
     return paths
@@ -637,7 +650,7 @@ def _run_claude_reviewer(
 
     report_path = out / "report.md"
     report_body = stdout if stdout.strip() else (stderr if stderr.strip() else "(empty reviewer output)\n")
-    report_path.write_text(report_body, encoding="utf-8", newline="\n")
+    _write_no_symlink(report_path, report_body)
 
     ok = (not timed_out) and returncode == 0 and bool(stdout.strip())
     if not ok and error_msg is None:
@@ -733,7 +746,7 @@ def _prepare_scoped_reviewer_inputs(
     }
     manifest_path = task_plan.write_manifest(out, manifest_data)
     brief_path = out / "brief.md"
-    brief_path.write_text(prompt, encoding="utf-8", newline="\n")
+    _write_no_symlink(brief_path, prompt)
     return manifest_path, brief_path
 
 
@@ -778,22 +791,21 @@ def _run_codex_reviewer(
     report_path = out / "report.md"
     codex_report = codex_out / "report.md"
     if codex_report.is_file():
-        shutil.copyfile(codex_report, report_path)
+        _copy_no_symlink(codex_report, report_path)
     else:
-        report_path.write_text(
+        _write_no_symlink(
+            report_path,
             f"(Codex review failed: {run_error or 'missing report.md'})\n",
-            encoding="utf-8",
-            newline="\n",
         )
 
     codex_events = codex_out / "events.jsonl"
     if codex_events.is_file():
-        shutil.copyfile(codex_events, out / "events.jsonl")
+        _copy_no_symlink(codex_events, out / "events.jsonl")
 
     receipt_path = out / "launch.json"
     codex_receipt_file = codex_out / "launch.json"
     if codex_receipt_file.is_file():
-        shutil.copyfile(codex_receipt_file, receipt_path)
+        _copy_no_symlink(codex_receipt_file, receipt_path)
     else:
         task_scope.atomic_json(receipt_path, receipt)
 
@@ -849,22 +861,21 @@ def _run_gemini_reviewer(
     report_path = out / "report.md"
     gemini_report = gemini_out / "report.md"
     if gemini_report.is_file():
-        shutil.copyfile(gemini_report, report_path)
+        _copy_no_symlink(gemini_report, report_path)
     else:
-        report_path.write_text(
+        _write_no_symlink(
+            report_path,
             f"(Gemini review failed: {run_error or 'missing report.md'})\n",
-            encoding="utf-8",
-            newline="\n",
         )
 
     gemini_session = gemini_out / "session.json"
     if gemini_session.is_file():
-        shutil.copyfile(gemini_session, out / "session.json")
+        _copy_no_symlink(gemini_session, out / "session.json")
 
     receipt_path = out / "launch.json"
     gemini_receipt_file = gemini_out / "launch.json"
     if gemini_receipt_file.is_file():
-        shutil.copyfile(gemini_receipt_file, receipt_path)
+        _copy_no_symlink(gemini_receipt_file, receipt_path)
     else:
         task_scope.atomic_json(receipt_path, receipt)
 
@@ -1375,14 +1386,7 @@ def run_review(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
         qualification=qualification_path,
     )
     if args.out is not None:
-        raw_out = args.out
-        if raw_out.is_symlink():
-            raise ValueError(f"Review output path cannot be a symlink: {raw_out}")
-        # Reject symlinked parent components relative to the current directory or checkout.
-        abs_out = raw_out if raw_out.is_absolute() else (Path.cwd() / raw_out)
-        if abs_out.parent.is_symlink() and not abs_out.parent.resolve().samefile(Path(tempfile.gettempdir()).resolve()):
-            raise ValueError(f"Review output parent path cannot be a symlink: {abs_out.parent}")
-        out = raw_out.resolve()
+        out = _validate_explicit_out(args.out)
     else:
         out = _default_review_out(root, head_sha, dry_run=args.dry_run)
     evidence = collect_diff_evidence(

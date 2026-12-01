@@ -580,6 +580,13 @@ class StandaloneReviewTests(unittest.TestCase):
             self.assertEqual(code_sym, 1)
             self.assertIn("symlink", err_sym.lower())
 
+            # Deeper symlinked ancestor must also be rejected.
+            code_nested, _, err_nested = _run_main_in(
+                root, ["--base", base, "--out", str(sym_out / "a" / "b"), "--dry-run"]
+            )
+            self.assertEqual(code_nested, 1)
+            self.assertIn("symlink", err_nested.lower())
+
             sym_diff = real_target / "full.diff"
             sym_diff.symlink_to(root / "hello.py")
             with self.assertRaisesRegex(ValueError, "symlink"):
@@ -596,6 +603,29 @@ class StandaloneReviewTests(unittest.TestCase):
                     spec_path=None,
                     checks_path=None,
                 )
+            sym_diff.unlink()
+
+            # Optional spec.md and adapter copy destinations must also refuse symlinks.
+            spec_src = self.tmp / "src-spec.md"
+            spec_src.write_text("# Spec\n", encoding="utf-8")
+            (real_target / "spec.md").symlink_to(root / "hello.py")
+            with self.assertRaisesRegex(ValueError, "symlink"):
+                review.write_frozen_evidence(
+                    real_target,
+                    evidence={
+                        "full_diff": "diff",
+                        "changed_paths": [],
+                        "sensitive_paths": [],
+                        "base_agents": "",
+                    },
+                    standalone_mode=False,
+                    policy_bytes=b"{}",
+                    spec_path=spec_src,
+                    checks_path=None,
+                )
+            (real_target / "report.md").symlink_to(root / "hello.py")
+            with self.assertRaisesRegex(ValueError, "symlink"):
+                review._copy_no_symlink(spec_src, real_target / "report.md")
 
         # All six newly added default sensitive.json globs must match.
         expected_sensitive = [
