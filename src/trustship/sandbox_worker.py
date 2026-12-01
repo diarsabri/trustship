@@ -734,6 +734,7 @@ def _format_dry_run(plan: dict[str, Any]) -> str:
         f"  agent:          {plan['agent']} ({plan['model']})",
         f"  spec:           {plan['spec']}",
         f"  base_sha:       {plan['base_sha']} (clean={plan['baseline_clean']})",
+        f"  policy_base:    {plan['policy_base_sha']}",
         f"  out:            {plan['out']}",
         f"  command:        {' '.join(plan['argv'])}",
         f"  scrubbed_env:   {len(plan['scrubbed_env_keys'])} keys stripped",

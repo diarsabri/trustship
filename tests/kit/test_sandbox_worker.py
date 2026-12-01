@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = Path(os.environ.get("TRUSTSHIP_RUNTIME") or ROOT / "src")
@@ -470,7 +471,7 @@ class SandboxWorkerTests(unittest.TestCase):
         self.assertIn("timed out", timeout_receipt["error"])
 
     def test_worker_cannot_self_approve_sensitive_path_by_editing_spec(self):
-        # Explicit --base with readable .agents/workflow.json records policy_base_sha.
+        # Explicit --base with readable .agents/workflow.json records policy_base_sha in JSON & text.
         dry_plan = sandbox_worker.run_sandbox_worker(
             self.root,
             spec="specs/retry.md",
@@ -481,6 +482,48 @@ class SandboxWorkerTests(unittest.TestCase):
             binary="/fake/codex",
         )
         self.assertEqual(dry_plan["policy_base_sha"], dry_plan["base_sha"])
+        self.assertIn(f"policy_base:    {dry_plan['policy_base_sha']}", sandbox_worker._format_dry_run(dry_plan))
+
+        # Distinct --base commit controls sensitive_patterns even if HEAD weakened workflow.json.
+        base_with_custom = subprocess.check_output(
+            ["git", "-C", str(self.root), "rev-parse", "HEAD"], text=True
+        ).strip()
+        wf_path = self.root / ".agents/workflow.json"
+        wf_data = json.loads(wf_path.read_text(encoding="utf-8"))
+        wf_data["sensitive_patterns"] = ["custom/*.cfg"]
+        wf_path.write_text(json.dumps(wf_data, indent=2) + "\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.root), "add", ".agents/workflow.json"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "commit", "-qm", "add custom pattern"], check=True)
+        base_with_pattern = subprocess.check_output(
+            ["git", "-C", str(self.root), "rev-parse", "HEAD"], text=True
+        ).strip()
+        wf_data["sensitive_patterns"] = []
+        wf_path.write_text(json.dumps(wf_data, indent=2) + "\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.root), "add", ".agents/workflow.json"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "commit", "-qm", "weaken pattern on branch"], check=True)
+        self.assertNotEqual(base_with_custom, base_with_pattern)
+
+        def touch_custom_cfg(argv, **kwargs):
+            (self.root / "custom").mkdir(exist_ok=True)
+            (self.root / "custom/app.cfg").write_text("k=v\n", encoding="utf-8")
+            return subprocess.CompletedProcess(argv, 0, stdout="done\n", stderr="")
+
+        distinct_receipt = sandbox_worker.run_sandbox_worker(
+            self.root,
+            spec="specs/retry.md",
+            agent="codex",
+            model="gpt-5.4-codex",
+            policy_base=base_with_pattern,
+            out=self.root / ".tmp/worker-distinct-base",
+            source_env={"PATH": os.environ.get("PATH", "/usr/bin")},
+            binary="/fake/codex",
+            runner=touch_custom_cfg,
+        )
+        self.assertFalse(distinct_receipt["ok"])
+        self.assertEqual(distinct_receipt["policy_base_sha"], base_with_pattern)
+        self.assertIn("custom/app.cfg", distinct_receipt["unapproved_sensitive_paths"])
+        (self.root / "custom/app.cfg").unlink()
+        (self.root / "custom").rmdir()
 
         # Explicit --base without readable .agents/workflow.json fails closed.
         with unittest.mock.patch.object(sandbox_worker.policy, "try_base_config", return_value=None):
