@@ -38,6 +38,9 @@ jobs:
 
   test-wheel:
     needs: build
+    # ci.yml already runs the full macOS test suite on PRs; reserve macOS wheel runs for v* tags
+    # to avoid GitHub's macos-latest hosted runner queue timeouts on PRs.
+    if: matrix.os != 'macos-latest' || github.ref_type == 'tag'
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
