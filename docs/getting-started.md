@@ -1,37 +1,61 @@
 # Your first task
 
-Start with a small change in a project you already know. Pick something you can recognize when it works, such as adding a weekly total to a habit tracker.
+Start with a small change in a project you already know—something you can recognize when it works, such as adding a weekly total to a habit tracker.
 
 For a catalog of all 6 skills, see [skills.md](skills.md). For the exact 27-file layout (or 3-path `--minimal` mode) and all 18 CLI commands, see [installed-files.md](installed-files.md).
 
-## 1. Set up the workflow once
+## Option A: Try standalone checks & review first (no setup required)
 
-Open your project in Claude Code, Codex, or OpenCode. Paste this message:
+You do **not** need to install Orca, commit config files, or write a spec file to try TrustShip. Work normally on a feature branch in any coding agent or editor, commit your change on a clean checkout, and set `BASE` to your base branch (e.g. `main` or `HEAD~1`):
+
+```sh
+BASE=main                   # must be distinct from HEAD
+MODEL=claude-opus-5-5       # replace with an exact model ID available to your account
+
+# 1. Run checks inside a disposable offline Docker container built from $BASE (requires local Docker)
+uvx trustship@0.1.0 gate --base "$BASE" --preset stdlib --cmd "python3 -V"
+# Optional Python project with pytest in base dependencies:
+# uvx trustship@0.1.0 gate --base "$BASE" --preset python-deps --cmd "pytest"
+
+# 2. Preview a fresh read-only review (0 model calls; writes no review.json).
+#    Drop --dry-run (requires signed-in provider CLI) for a live review; standalone writes to a private external temp dir when .tmp/ is not gitignored.
+uvx trustship@0.1.0 review --base "$BASE" --reviewer "claude:$MODEL" --dry-run
+```
+
+If you like the verification loop and want base-pinned policy, reusable skills, or optional delegated workers, continue to Option B below.
+
+---
+
+## Option B: Adopt TrustShip into a repository
+
+### 1. Set up once
+
+To adopt **without Orca**, run `uvx trustship@0.1.0 init --target . --apply` (add `--minimal` for the 3-path layout) and configure `project.checks` in `.agents/workflow.json` (see [manual setup steps](setup-reference.md#manual-setup-or-automation)). Or open your project in Claude Code, Codex, or OpenCode and paste:
 
 ```text
 Set up https://github.com/diarsabri/trustship in this project.
-Follow INSTALL.md, install Orca if needed, preserve my existing work,
-and show me what you verified.
+Follow INSTALL.md, preserve my existing work, and show me what you verified.
+Skip Orca installation unless I ask for multi-worktree orchestration.
 ```
 
-Your assistant checks what is installed, prepares the project instructions, and helps configure the checks your project needs. It may ask you to sign in or approve a system permission. Ask it to show you the proposed files, the checks it actually ran, and anything still missing. Review the setup changes and commit them before starting a task.
+Your assistant checks what is installed, prepares the project instructions, and helps configure the checks your project needs. Ask it to show you the proposed files, the checks it actually ran, and anything still missing. Review the setup changes and commit them before starting a task.
 
-For the full workflow, Claude Code or Codex can coordinate (with Antigravity available as an experimental opt-in planner). Sandboxed implementation (`sandbox-worker`) supports Claude Code or Codex, the opt-in file-only broker uses Claude Code, independent review supports Claude Code, Codex, or Gemini CLI, and isolated project checks run in Docker (with `stdlib`, `python-deps`, and `node` presets). If setup stops, use the [setup reference](setup-reference.md) or check [which tools are supported](compatibility.md).
+For an adopted repo, Claude Code or Codex can coordinate (with Gemini CLI and opt-in Antigravity available as planners). Independent review supports Claude Code, Codex (opt-in, macOS/Linux), or Gemini CLI (opt-in, cross-platform), and isolated project checks run in Docker (`stdlib`, `python-deps`, `node` presets, or a custom Dockerfile). Optional delegated implementation supports Claude or Codex via `sandbox-worker`, or Claude Code via the opt-in `file-broker`. If setup stops, use the [setup reference](setup-reference.md) or check [which tools are supported](compatibility.md).
 
-If you prefer a terminal, `uvx trustship@0.1.0 init` previews the setup files. Follow the [manual setup steps](setup-reference.md#manual-setup-or-automation) to finish.
+If you prefer a terminal, `uvx trustship@0.1.0 init` previews the setup files (add `--minimal` for the 3-path layout). Follow the [manual setup steps](setup-reference.md#manual-setup-or-automation) to finish.
 
-## 2. Describe the change
+### 2. Describe the change
 
-Use the project’s coordinator session in Orca. If setup opened one for you, continue there. In an existing Claude Code or Codex session, ask it to read the updated project instructions first. [Opening or finding a session](setup-reference.md#start-a-task)
+Open Claude Code or Codex in your project (or continue in an Orca coordinator session if you use Orca) and describe your task normally:
 
 > Show a weekly total on the habit tracker’s home screen. Count completed habits from Monday through Sunday and show zero if I haven’t completed any.
 
-The coordinator turns your request into a plan. Read what it proposes to change and how it will check the result. If it proposes changing the calendar screen when you asked for the home screen, correct that now. Once you approve the plan, a separate agent can edit the agreed files.
+For direct coordinator work, no ceremonial committed spec is needed—the assistant clarifies edge cases, implements the change on a feature branch, runs isolated checks, and arranges a fresh review. If you decide to delegate a larger task to a separate worker (`sandbox-worker` or opt-in `file-broker`), the coordinator first writes a short spec under `specs/`, gets your explicit approval, marks it approved, and commits it before launching the worker. [Opening or finding a session](setup-reference.md#start-a-task)
 
-## 3. Decide whether the work is ready
+### 3. Decide whether the work is ready
 
-The coordinator runs the project’s checks and arranges a fresh review. Ask it to show how the change behaves, which checks ran, and what the reviewer found. If a check failed or the review was incomplete, ask what still needs attention.
+Ask your assistant to show how the change behaves, which checks ran, and what the independent reviewer found. If a check failed or the review was incomplete, ask what still needs attention.
 
-When you’re satisfied, you decide whether to **merge** the change, which adds it to the main version of your project.
+When you’re satisfied, you decide whether to **merge** the change into your main branch.
 
 [Documentation index](README.md) · [Skills guide](skills.md) · [Installed files & CLI](installed-files.md)
