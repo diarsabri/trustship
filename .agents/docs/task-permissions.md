@@ -149,7 +149,7 @@ runtime receives no network, host environment or bind mount.
 
 ```sh
 python3 .agents/workflow.py gate --ref FULL_TRUSTED_SHA --clean --self-test 'python3 -c "print(1)"'
-# Optional python-deps preset (requires requirements.txt or project.dependencies with pytest at --base):
+# Standalone stdlib preset (use --preset python-deps --cmd "pytest" when pytest is in base dependencies):
 uvx trustship@0.1.0 gate --base main --clean --preset stdlib --cmd "python3 -m unittest discover -s tests -q"
 ```
 

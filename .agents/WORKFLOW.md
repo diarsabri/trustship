@@ -22,7 +22,7 @@ available to your account before dispatch.
    - **Native `sandbox-worker` (default):** Runs directly from the spec in a prepared
      clean checkout (no `plan` manifest required; strips selected env secrets while
      retaining `HOME` and writes a receipt under `.tmp/sandbox-workers/<starting-sha>-<agent>/`):
-     `uvx trustship@0.1.0 sandbox-worker --spec specs/TASK.md --agent codex --model gpt-6.2-sol --dry-run`
+     `uvx trustship@0.1.0 sandbox-worker --spec specs/TASK.md --base main --agent codex --model gpt-6.2-sol --dry-run`
    - **Opt-in Claude `file-broker`:** Run
      `python3 .agents/workflow.py plan --spec specs/TASK.md --role implementer --confinement file-broker`,
      prepare and probe the scoped Claude bundle using the
