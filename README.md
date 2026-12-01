@@ -4,10 +4,10 @@
 
 ```mermaid
 flowchart LR
-    B[Build normally<br/>any coding agent or editor] --> G[Offline Docker checks<br/>trustship gate]
-    G --> R[Fresh read-only review<br/>trustship review (in-process validation)]
-    R --> H[Human merge]
-    D[Optional delegation:<br/>Approved committed spec → sandbox-worker<br/>or opt-in file-broker] -.-> G
+    B["Build normally<br/>any coding agent or editor"] --> G["Offline Docker checks<br/>trustship gate"]
+    G --> R["Fresh read-only review<br/>trustship review (in-process validation)"]
+    R --> H["Human merge"]
+    D["Optional delegation:<br/>Approved committed spec → sandbox-worker<br/>or opt-in file-broker"] -.-> G
 ```
 
 TrustShip is a zero-dependency Python 3.11+ CLI (`trustship`) plus **6 reusable skills**. Use it **standalone** on any plain Git repo with zero committed files (`gate`, `review`, `eval-review`, `decision-brief`), or **adopt** it into a repository for base-anchored policy, optional delegated workers, and crash-safe session recovery.
