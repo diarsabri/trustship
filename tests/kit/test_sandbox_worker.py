@@ -154,12 +154,15 @@ class SandboxWorkerTests(unittest.TestCase):
     def test_provider_and_exact_model_validation(self):
         sandbox_worker.validate_agent_and_model("claude", "claude-sonnet-4-5")
         sandbox_worker.validate_agent_and_model("codex", "gpt-5.4-codex")
+        sandbox_worker.validate_agent_and_model("gemini", "gemini-2.5-pro")
+        sandbox_worker.validate_agent_and_model("antigravity", "gemini-4-neon-medium")
         for bad_agent, bad_model in (
             ("claude", "sonnet"),
             ("claude", "latest"),
             ("codex", "gpt"),
             ("codex", "gpt-5-latest"),
-            ("gemini", "gemini-2.5-pro"),
+            ("gemini", "gemini-latest"),
+            ("antigravity", "gemini-4-neon"),
             ("unknown", "gpt-5.4"),
         ):
             with self.subTest(agent=bad_agent, model=bad_model):
@@ -530,6 +533,77 @@ class SandboxWorkerTests(unittest.TestCase):
         self.assertIn("custom/app.cfg", distinct_receipt["unapproved_sensitive_paths"])
         (self.root / "custom/app.cfg").unlink()
         (self.root / "custom").rmdir()
+
+    def test_gemini_and_antigravity_sandbox_workers_build_expected_argv(self):
+        # Gemini CLI worktree & docker argv + dry-run validation
+        gem_plan = sandbox_worker.run_sandbox_worker(
+            self.root,
+            spec="specs/retry.md",
+            agent="gemini",
+            model="gemini-2.5-pro",
+            dry_run=True,
+            binary="/fake/gemini",
+        )
+        self.assertEqual(
+            gem_plan["argv"],
+            ["/fake/gemini", "--model", "gemini-2.5-pro", "--approval-mode", "auto_edit"],
+        )
+        gem_docker = sandbox_worker.build_agent_argv(
+            agent="gemini",
+            model="gemini-2.5-pro",
+            confinement="docker-sandbox",
+            root=self.root,
+            binary="gemini",
+        )
+        self.assertEqual(
+            gem_docker[-5:],
+            ["gemini", "--model", "gemini-2.5-pro", "--approval-mode", "auto_edit"],
+        )
+
+        # Antigravity (agy) worktree & docker argv + effort-id validation
+        agy_plan = sandbox_worker.run_sandbox_worker(
+            self.root,
+            spec="specs/retry.md",
+            agent="antigravity",
+            model="gemini-4-neon-medium",
+            dry_run=True,
+            binary="/fake/agy",
+        )
+        self.assertEqual(
+            agy_plan["argv"],
+            [
+                "/fake/agy",
+                "--print",
+                "--model",
+                "gemini-4-neon-medium",
+                "--mode",
+                "accept-edits",
+                "--sandbox",
+                "--disable-slash-commands",
+            ],
+        )
+        agy_docker = sandbox_worker.build_agent_argv(
+            agent="antigravity",
+            model="gemini-4-neon-medium",
+            confinement="docker-sandbox",
+            root=self.root,
+            binary="agy",
+        )
+        self.assertEqual(
+            agy_docker[-8:],
+            [
+                "agy",
+                "--print",
+                "--model",
+                "gemini-4-neon-medium",
+                "--mode",
+                "accept-edits",
+                "--sandbox",
+                "--disable-slash-commands",
+            ],
+        )
+        with self.assertRaises(ValueError):
+            sandbox_worker.validate_agent_and_model("antigravity", "gemini-4-neon")
 
         # Explicit --base without readable .agents/workflow.json fails closed.
         with unittest.mock.patch.object(sandbox_worker.policy, "try_base_config", return_value=None):

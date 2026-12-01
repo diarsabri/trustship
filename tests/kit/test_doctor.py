@@ -77,7 +77,8 @@ class DoctorTests(unittest.TestCase):
     def test_healthy_project_reports_all_tools_and_exits_zero(self):
         root = self._init_project("--stack", "python", "--check", "python3 -m unittest")
         all_tools = {
-            name: f"/usr/bin/{name}" for name in ("git", "orca", "claude", "codex", "docker")
+            name: f"/usr/bin/{name}"
+            for name in ("git", "orca", "claude", "codex", "gemini", "agy", "docker")
         }
         code, record = self._run_doctor(root, all_tools)
         self.assertEqual(code, 0)
@@ -97,12 +98,23 @@ class DoctorTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(
             record["executables"],
-            {"git": True, "orca": False, "claude": False, "codex": False, "docker": False},
+            {
+                "git": True,
+                "orca": False,
+                "claude": False,
+                "codex": False,
+                "gemini": False,
+                "agy": False,
+                "docker": False,
+            },
         )
         self.assertTrue(record["contract_valid"])
 
         # Missing git: exit code is 1 even when every other tool and contract are healthy.
-        no_git = {name: f"/usr/bin/{name}" for name in ("orca", "claude", "codex", "docker")}
+        no_git = {
+            name: f"/usr/bin/{name}"
+            for name in ("orca", "claude", "codex", "gemini", "agy", "docker")
+        }
         code, record = self._run_doctor(root, no_git)
         self.assertEqual(code, 1)
         self.assertFalse(record["executables"]["git"])

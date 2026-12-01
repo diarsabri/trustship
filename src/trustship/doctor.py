@@ -11,7 +11,8 @@ from trustship import check_sync, task_scope
 def main() -> int:
     root = task_scope.project_folder()
     executables = {
-        name: bool(shutil.which(name)) for name in ("git", "orca", "claude", "codex", "docker")
+        name: bool(shutil.which(name))
+        for name in ("git", "orca", "claude", "codex", "gemini", "agy", "docker")
     }
     problems = check_sync.check(root)
     project: dict = {}
