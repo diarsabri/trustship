@@ -450,6 +450,21 @@ def route_decision(
                             f"Incomplete review coverage on passing verdict: {cov_field}"
                         )
 
+        if "review_gate_passed" in review_record and review_record.get("review_gate_passed") is not True:
+            escalation_reasons.append(
+                f"Review record failed review-gate validation: {review_record.get('review_gate_passed')!r}"
+            )
+        if "review_gate_errors" in review_record and review_record.get("review_gate_errors") is not None:
+            embedded_gate_errors = _validate_str_list(
+                review_record.get("review_gate_errors"),
+                "review_record.review_gate_errors",
+                escalation_reasons,
+            )
+            if embedded_gate_errors:
+                normalized_gate_errors = _dedupe([*normalized_gate_errors, *embedded_gate_errors])
+                for err in embedded_gate_errors:
+                    escalation_reasons.append(f"Review-gate error: {err}")
+
     # 4. Validate gate_status and gate_details (including skipped checks and native_check).
     normalized_gate_status = gate_status.strip() if isinstance(gate_status, str) else ""
     if normalized_gate_status not in ("passed", "failed"):

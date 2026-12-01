@@ -380,6 +380,7 @@ def sensitive_diff_errors(
     expected_paths: set[str],
     reviewed_paths: set[str],
     extra_patterns: list[str] | tuple[str, ...] = (),
+    require_git_diff: bool = False,
 ) -> list[str]:
     """Corroborate --sensitive-paths and sensitive_files_reviewed against git diff base..head."""
     errors: list[str] = []
@@ -419,6 +420,10 @@ def sensitive_diff_errors(
                     missing_supplied.add(label)
                 if path not in reviewed_paths and label not in reviewed_paths:
                     missing_reviewed.add(label)
+    elif require_git_diff:
+        errors.append(
+            "cannot corroborate sensitive paths: base or head commit missing from git repository"
+        )
     if missing_supplied:
         errors.append(
             "sensitive-paths omits changed sensitive files: " + ", ".join(sorted(missing_supplied))
@@ -506,16 +511,20 @@ def main() -> int:
                 base_policy_bytes = None
         if args.policy:
             data = args.policy.read_bytes()
-            if (
-                not args.offline_policy
-                and base_policy_bytes is not None
-                and data != base_policy_bytes
-            ):
-                print(
-                    f"review-gate: BLOCKED (--policy does not match {task_scope.CONFIG} at --base)",
-                    file=sys.stderr,
-                )
-                return 1
+            if not args.offline_policy:
+                if base_policy_bytes is None:
+                    print(
+                        f"review-gate: BLOCKED (cannot verify --policy against {task_scope.CONFIG} "
+                        "at --base; pass --offline-policy only for deliberate offline validation)",
+                        file=sys.stderr,
+                    )
+                    return 1
+                if data != base_policy_bytes:
+                    print(
+                        f"review-gate: BLOCKED (--policy does not match {task_scope.CONFIG} at --base)",
+                        file=sys.stderr,
+                    )
+                    return 1
         else:
             data, _ = task_scope.base_config(task_scope.project_root(), args.base)
             base_policy_bytes = data
@@ -574,6 +583,7 @@ def main() -> int:
                     expected_paths=expected,
                     reviewed_paths=reviewed_paths,
                     extra_patterns=extra_patterns,
+                    require_git_diff=not args.offline_policy,
                 )
             )
             reviewer = record.get("reviewer") if isinstance(record.get("reviewer"), dict) else {}

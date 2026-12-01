@@ -76,7 +76,7 @@ All five skills below are installed into `.agents/skills/` by full `init --apply
 - **What it does:**
   1. Drafts `specs/<task>.md` from the spec template with **Goal**, **Invariants**, **Acceptance criteria**, sensitive-file reasons, and verification commands (plus an optional `agent-task` JSON file list when opting into `plan --confinement file-broker`).
   2. Obtains explicit user approval and commits the spec before any worker launches.
-  3. Runs `sandbox-worker` directly from the spec in a prepared clean checkout (env-scrubbed Claude or Codex with local test loops + post-run path audit), OR for opt-in `file-broker`, runs `workflow.py plan --spec specs/<task>.md --role implementer --confinement file-broker` and prepares, probes, and launches the scoped Claude bundle in an Orca terminal (using `resume-dispatch` on macOS if Claude pauses on a folder-trust dialog).
+  3. Runs `sandbox-worker` directly from the spec in a prepared clean checkout (env-scrubbed Claude, Codex, or Gemini CLI with local test loops + post-run path audit), OR for opt-in `file-broker`, runs `workflow.py plan --spec specs/<task>.md --role implementer --confinement file-broker` and prepares, probes, and launches the scoped Claude bundle in an Orca terminal (using `resume-dispatch` on macOS if Claude pauses on a folder-trust dialog).
   4. Inspects the complete diff, runs checks in the isolated Docker `gate`, reconciles docs, commits scoped changes, and proceeds to `review-pr`.
 - **Bundled reference:**
   - `references/spec-template.md` — Markdown template with `status: draft` frontmatter for Intent & Invariant specs (and an optional `agent-task` JSON block for `file-broker`).

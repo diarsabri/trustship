@@ -638,6 +638,40 @@ class SandboxWorkerTests(unittest.TestCase):
             self.assertIn(heading, template_text)
         self.assertIn("--confinement file-broker", template_text)
 
+    def test_committed_symlink_spec_is_rejected_and_unicode_paths_collected(self):
+        # 1. Committed symlink spec must be rejected even if tracked and clean.
+        outside = self.root / "src/app.py"
+        sym_spec = self.root / "specs/link.md"
+        try:
+            sym_spec.symlink_to(outside)
+        except OSError:
+            self.skipTest("symlinks unavailable on this platform")
+        self.git("add", "specs/link.md")
+        self.git(
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=t@example.invalid",
+            "commit",
+            "-qm",
+            "add symlink spec",
+        )
+        with self.assertRaisesRegex(ValueError, "symlink"):
+            sandbox_worker.run_sandbox_worker(
+                self.root,
+                spec="specs/link.md",
+                agent="codex",
+                model="gpt-5.4-codex",
+                dry_run=True,
+                binary="/fake/codex",
+            )
+        # 2. _collect_changes uses NUL-delimited Git output so Unicode paths are never C-quoted.
+        uni_file = self.root / "src/café.py"
+        uni_file.write_text("x = 1\n", encoding="utf-8")
+        _, changed, _ = sandbox_worker._collect_changes(self.root, self.base)
+        self.assertIn("src/café.py", changed)
+        uni_file.unlink()
+
 
 if __name__ == "__main__":
     unittest.main()

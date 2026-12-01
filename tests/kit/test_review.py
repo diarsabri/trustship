@@ -252,6 +252,7 @@ class StandaloneReviewTests(unittest.TestCase):
                 "review-gate",
                 "--policy",
                 str(out_dir / "standalone-policy.json"),
+                "--offline-policy",
                 "--record",
                 str(out_dir / "review.json"),
                 "--head",

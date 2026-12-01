@@ -1178,6 +1178,9 @@ def assemble_and_validate_review(
             extra_patterns=resolved["extra_sensitive_patterns"],
         )
     )
+    record["review_gate_passed"] = not errors
+    record["review_gate_errors"] = list(errors)
+    task_scope.atomic_json(review_path, record)
     return record, errors
 
 

@@ -781,6 +781,14 @@ class DecisionBriefCliTests(unittest.TestCase):
             decision_brief.route_decision(partial_cov, gate_status="passed")["route"], "escalate"
         )
 
+        # Embedded review_gate_passed=False or review_gate_errors inside review.json fails closed.
+        failed_gate_review = _sample_review(verdict="pass")
+        failed_gate_review["review_gate_passed"] = False
+        failed_gate_review["review_gate_errors"] = ["sensitive files not reviewed: Makefile"]
+        failed_gate_brief = decision_brief.route_decision(failed_gate_review, gate_status="passed")
+        self.assertEqual(failed_gate_brief["route"], "escalate")
+        self.assertIn("sensitive files not reviewed: Makefile", failed_gate_brief["review_gate_errors"])
+
         # --fail-unless-ready exits 1 on revise
         code_fail_revise, _, _ = _run_cli(
             ["--review", str(revise_review), "--gate-status", "passed", "--fail-unless-ready"]
