@@ -9,7 +9,6 @@ reviewed base commit when present.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import re
 import shutil
@@ -369,6 +368,8 @@ def write_frozen_evidence(
     checks_path: Path | None,
 ) -> dict[str, Path]:
     """Write frozen diff, path lists, base contract, and optional inputs into out."""
+    if out.is_symlink():
+        raise ValueError(f"Review output path cannot be a symlink: {out}")
     out.mkdir(parents=True, exist_ok=True)
     paths: dict[str, Path] = {}
 
@@ -1262,7 +1263,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--out",
         type=Path,
         help="Output directory for frozen evidence and review artifacts "
-        "(default: .tmp/agent-reviews/<head_sha>)",
+        "(default: .tmp/agent-reviews/<head_sha> when Git-ignored, else a private external temp directory)",
     )
     parser.add_argument(
         "--qualification",
@@ -1289,14 +1290,35 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _default_review_out(root: Path, head_sha: str) -> Path:
-    """Use .tmp/agent-reviews/<head> when .tmp is Git-ignored, else an external temp path."""
-    try:
-        policy.git_bytes(root, "check-ignore", "-q", ".tmp")
-        return root / ".tmp/agent-reviews" / head_sha
-    except subprocess.CalledProcessError:
-        repo_hash = hashlib.sha256(str(root.resolve()).encode("utf-8")).hexdigest()[:12]
-        return Path(tempfile.gettempdir()).resolve() / "trustship-reviews" / f"{repo_hash}-{head_sha}"
+def _default_review_out(root: Path, head_sha: str, *, dry_run: bool = False) -> Path:
+    """Use .tmp/agent-reviews/<head> when Git-ignored, else a private external temp dir."""
+    resolved_root = root.resolve()
+    rel_target = f".tmp/agent-reviews/{head_sha}"
+    proc = subprocess.run(
+        [task_scope.git_executable(), "-C", str(resolved_root), "check-ignore", "-q", "--", rel_target],
+        capture_output=True,
+        check=False,
+    )
+    if proc.returncode == 0:
+        return resolved_root / ".tmp/agent-reviews" / head_sha
+    if proc.returncode != 1:
+        detail = proc.stderr.decode("utf-8", errors="replace").strip()
+        raise ValueError(
+            f"git check-ignore failed (exit {proc.returncode})" + (f": {detail}" if detail else "")
+        )
+    base_tmp = Path(tempfile.gettempdir()).resolve()
+    if base_tmp.is_relative_to(resolved_root):
+        raise ValueError(
+            "System temp directory resolves inside the repository; "
+            "set TMPDIR outside the checkout or pass --out explicitly"
+        )
+    prefix = f"trustship-review-{head_sha[:12]}-"
+    if dry_run:
+        return base_tmp / f"{prefix}preview"
+    allocated = Path(tempfile.mkdtemp(prefix=prefix, dir=str(base_tmp))).resolve()
+    if allocated.is_symlink() or allocated.is_relative_to(resolved_root):
+        raise ValueError(f"Refusing unsafe review output directory: {allocated}")
+    return allocated
 
 
 def run_review(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
@@ -1344,7 +1366,12 @@ def run_review(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
         fallback_reason=args.fallback_reason,
         qualification=qualification_path,
     )
-    out = args.out.resolve() if args.out is not None else _default_review_out(root, head_sha)
+    if args.out is not None:
+        if args.out.is_symlink():
+            raise ValueError(f"Review output path cannot be a symlink: {args.out}")
+        out = args.out.resolve()
+    else:
+        out = _default_review_out(root, head_sha, dry_run=args.dry_run)
     evidence = collect_diff_evidence(
         root,
         base_sha=base_sha,

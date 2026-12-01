@@ -500,7 +500,7 @@ class StandaloneReviewTests(unittest.TestCase):
         (root / "hello.py").write_text("x = 1\n", encoding="utf-8", newline="\n")
         base = _commit(root, "init")
         (root / "hello.py").write_text("x = 2\n", encoding="utf-8", newline="\n")
-        _commit(root, "update x")
+        head = _commit(root, "update x")
 
         # Without .gitignore ignoring .tmp/, default --out must stay outside the repo.
         code_dry, out_dry, err_dry = _run_main_in(
@@ -509,6 +509,69 @@ class StandaloneReviewTests(unittest.TestCase):
         self.assertEqual(code_dry, 0, err_dry)
         dry_payload = json.loads(out_dry)
         self.assertFalse(Path(dry_payload["out"]).is_relative_to(root))
+        self.assertFalse((root / ".tmp").exists())
+
+        # Live run on a plain repo allocates a private external dir outside root.
+        def fake_claude(argv, *, cwd, prompt, timeout):
+            report = _verdict_markdown(
+                {
+                    "verdict": "pass",
+                    "summary": "Clean constant update.",
+                    "coverage": {
+                        "complete_diff": True,
+                        "acceptance_criteria": True,
+                        "test_evidence": True,
+                    },
+                    "sensitive_files_reviewed": [],
+                    "findings": [],
+                }
+            )
+            return subprocess.CompletedProcess(argv, 0, stdout=report, stderr="")
+
+        with (
+            patch.object(review, "_resolve_claude_binary", return_value="/fake/bin/claude"),
+            patch.object(review, "_run_claude_process", side_effect=fake_claude),
+        ):
+            code_live, out_live, err_live = _run_main_in(root, ["--base", base, "--json"])
+        self.assertEqual(code_live, 0, err_live)
+        live_payload = json.loads(out_live)
+        live_out = Path(live_payload["out"])
+        self.addCleanup(lambda: review.shutil.rmtree(live_out, ignore_errors=True))
+        self.assertTrue(live_out.is_dir())
+        self.assertFalse(live_out.is_relative_to(root))
+        self.assertFalse((root / ".tmp").exists())
+        if os.name == "posix":
+            self.assertEqual(live_out.stat().st_mode & 0o777, 0o700)
+
+        # Reject TMPDIR resolving inside the repository.
+        inside_tmp = root / "inner-tmp"
+        inside_tmp.mkdir()
+        with patch.object(review.tempfile, "gettempdir", return_value=str(inside_tmp)):
+            with self.assertRaisesRegex(ValueError, "inside the repository"):
+                review._default_review_out(root, head, dry_run=False)
+        inside_tmp.rmdir()
+
+        # First-run .gitignore with '.tmp/' (directory does not exist yet) uses .tmp/agent-reviews/<head>.
+        (root / ".gitignore").write_text(".tmp/\n", encoding="utf-8", newline="\n")
+        self.assertFalse((root / ".tmp").exists())
+        self.assertEqual(
+            review._default_review_out(root, head, dry_run=True),
+            root / ".tmp/agent-reviews" / head,
+        )
+
+        # All six newly added default sensitive.json globs must match.
+        expected_sensitive = [
+            ".github/workflows/ci.yml",
+            ".agents/workflow.json",
+            ".claude/skills/start-task/SKILL.md",
+            ".opencode/commands/start-task.md",
+            "AGENTS.md",
+            "CLAUDE.md",
+        ]
+        self.assertEqual(
+            review.policy.sensitive_paths(expected_sensitive, review.policy.sensitive_patterns()),
+            expected_sensitive,
+        )
 
         # JSON verdict omitting coverage must fail closed rather than fabricating True.
         parsed = review.parse_review_verdict(
