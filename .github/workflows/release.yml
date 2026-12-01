@@ -38,17 +38,12 @@ jobs:
 
   test-wheel:
     needs: build
-    # ci.yml already runs the full macOS test suite on PRs; reserve macOS wheel runs for v* tags
-    # to avoid GitHub's macos-latest hosted runner queue timeouts on PRs.
-    if: matrix.os != 'macos-latest' || github.ref_type == 'tag'
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
         python: ['3.11', '3.13']
         exclude:
-          - os: macos-latest
-            python: '3.11'
           - os: windows-latest
             python: '3.11'
     defaults:
@@ -108,9 +103,72 @@ jobs:
               )
           PYTHON
 
+  test-wheel-macos:
+    # ci.yml already runs the full macOS test suite on PRs; reserve macOS wheel runs for v* tags
+    # to avoid GitHub's macos-latest hosted runner queue timeouts on PRs.
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: macos-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: distributions
+          path: dist
+      - name: Run the suite against the installed wheel
+        run: |
+          python -m pip install --no-deps dist/*.whl
+          python -I - <<'PYTHON'
+          import os
+          from pathlib import Path
+          import subprocess
+          import sys
+          import trustship
+          runtime = Path(trustship.__file__).resolve().parents[1]
+          env = dict(os.environ, TRUSTSHIP_RUNTIME=str(runtime))
+          subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-q"], env=env, check=True)
+          PYTHON
+      - name: Smoke-test the installed wheel CLI entry point
+        run: |
+          python -I - <<'PYTHON'
+          import os
+          from pathlib import Path
+          import shutil
+          import subprocess
+          import sys
+          import tempfile
+          import trustship
+
+          runtime = Path(trustship.__file__).resolve().parents[1]
+          env = dict(os.environ, TRUSTSHIP_RUNTIME=str(runtime))
+          cli = shutil.which("trustship")
+          if cli is None:
+              raise SystemExit("trustship entry point not found on PATH")
+          with tempfile.TemporaryDirectory() as tmp:
+              target = Path(tmp).resolve() / "smoke-project"
+              subprocess.run(
+                  [cli, "init", "--target", str(target), "--apply"],
+                  cwd=tmp,
+                  env=env,
+                  check=True,
+              )
+              subprocess.run(
+                  [sys.executable, str(target / ".agents" / "workflow.py"), "check"],
+                  cwd=tmp,
+                  env=env,
+                  check=True,
+              )
+          PYTHON
+
   publish:
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: test-wheel
+    needs: [test-wheel, test-wheel-macos]
     runs-on: ubuntu-latest
     environment: pypi
     permissions:

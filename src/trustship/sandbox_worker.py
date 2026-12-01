@@ -23,14 +23,11 @@ from typing import Any
 
 from trustship import executables, policy, providers, task_plan, task_scope
 
-SUPPORTED_AGENTS = ("claude", "codex", "gemini", "antigravity")
+SUPPORTED_AGENTS = ("claude", "codex", "gemini")
 CONFINEMENTS = ("worktree-sandbox", "docker-sandbox")
 DEFAULT_CONFINEMENT = "worktree-sandbox"
 DEFAULT_TIMEOUT = 1800
 DEFAULT_DOCKER_IMAGE = "orca-sandbox-worker:latest"
-ANTIGRAVITY_SANDBOX_SETTINGS = (
-    '{"permissions":{"allow":["write_file(*)","edit_file(*)","command(*)"]}}'
-)
 _ENV_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _FULL_SHA_RE = re.compile(r"[0-9a-f]{40}")
 
@@ -236,17 +233,7 @@ def validate_agent_and_model(agent: str, model: str) -> providers.ProviderAdapte
     adapter = providers.get_provider(agent)
     if adapter is None:
         raise ValueError(f"Provider adapter for {agent!r} is not registered")
-    if agent == "antigravity":
-        valid = bool(
-            isinstance(model, str)
-            and (
-                providers.GEMINI_MODEL_PATTERN.fullmatch(model)
-                or providers.CLAUDE_MODEL_PATTERN.fullmatch(model)
-            )
-        )
-    else:
-        valid = providers.exact_model(agent, model)
-    if not valid:
+    if not providers.exact_model(agent, model):
         raise ValueError(
             f"Exact versioned model ID required for {agent!r}; rejected {model!r}"
         )
@@ -313,9 +300,8 @@ def build_agent_argv(
     clean_env: Mapping[str, str] | None = None,
     docker_bin: str = "docker",
     docker_image: str = DEFAULT_DOCKER_IMAGE,
-    prompt: str | None = None,
 ) -> list[str]:
-    """Build the native sandboxed argv for Claude, Codex, Gemini, or Antigravity."""
+    """Build the native sandboxed argv for Claude or Codex (worktree or docker confinement)."""
     if confinement not in CONFINEMENTS:
         raise ValueError(
             f"Unsupported confinement {confinement!r}; expected one of {', '.join(CONFINEMENTS)}"
@@ -351,20 +337,6 @@ def build_agent_argv(
                 model,
                 "--approval-mode",
                 "auto_edit",
-            ]
-        if agent == "antigravity":
-            return [
-                binary,
-                "--mode",
-                "accept-edits",
-                "--sandbox",
-                "--disable-slash-commands",
-                "--settings",
-                ANTIGRAVITY_SANDBOX_SETTINGS,
-                "--model",
-                model,
-                "--print",
-                prompt if prompt is not None else "<prompt>",
             ]
         raise ValueError(f"Unsupported sandbox worker agent {agent!r}")
 
@@ -408,20 +380,6 @@ def build_agent_argv(
             model,
             "--approval-mode",
             "auto_edit",
-        ]
-    elif agent == "antigravity":
-        inner = [
-            "agy",
-            "--mode",
-            "accept-edits",
-            "--sandbox",
-            "--disable-slash-commands",
-            "--settings",
-            ANTIGRAVITY_SANDBOX_SETTINGS,
-            "--model",
-            model,
-            "--print",
-            prompt if prompt is not None else "<prompt>",
         ]
     else:
         raise ValueError(f"Unsupported sandbox worker agent {agent!r}")
@@ -694,29 +652,12 @@ def run_sandbox_worker(
     (out_dir / "prompt.md").write_text(prompt, encoding="utf-8", newline="\n")
 
     exec_fn = subprocess.run if runner is None else runner
-    if agent == "antigravity":
-        exec_argv = build_agent_argv(
-            agent=agent,
-            model=model,
-            confinement=confinement,
-            root=resolved_root,
-            binary=resolved_binary,
-            keep_env=keep_tuple,
-            clean_env=clean_env,
-            docker_bin=resolved_docker,
-            docker_image=docker_image,
-            prompt=prompt,
-        )
-        exec_input: str | None = None
-    else:
-        exec_argv = argv
-        exec_input = prompt
     timed_out = False
     error_msg: str | None = None
     try:
         completed = exec_fn(
-            exec_argv,
-            input=exec_input,
+            argv,
+            input=prompt,
             cwd=resolved_root,
             env=clean_env,
             capture_output=True,
