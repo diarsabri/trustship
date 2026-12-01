@@ -1130,8 +1130,6 @@ def assemble_and_validate_review(
         record["cross_provider_fallback"] = resolved["cross_provider_fallback"]
 
     review_path = out / "review.json"
-    task_scope.atomic_json(review_path, record)
-
     errors = review_gate.validate_review(
         record,
         resolved["roles_policy"],

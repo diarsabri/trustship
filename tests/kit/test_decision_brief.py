@@ -789,6 +789,27 @@ class DecisionBriefCliTests(unittest.TestCase):
         self.assertEqual(failed_gate_brief["route"], "escalate")
         self.assertIn("sensitive files not reviewed: Makefile", failed_gate_brief["review_gate_errors"])
 
+        # A valid changes_requested record whose only gate error is "verdict is not pass" still routes to revise.
+        valid_revise_review = _sample_review(
+            verdict="changes_requested",
+            findings=[
+                {
+                    "id": "F1",
+                    "severity": "high",
+                    "path": "src/x.py",
+                    "line": 3,
+                    "blocking": True,
+                    "status": "open",
+                    "problem": "Unhandled None input",
+                }
+            ],
+        )
+        valid_revise_review["review_gate_passed"] = False
+        valid_revise_review["review_gate_errors"] = ["verdict is not pass"]
+        revise_brief = decision_brief.route_decision(valid_revise_review, gate_status="passed")
+        self.assertEqual(revise_brief["route"], "revise")
+        self.assertEqual(revise_brief["review_gate_errors"], [])
+
         # --fail-unless-ready exits 1 on revise
         code_fail_revise, _, _ = _run_cli(
             ["--review", str(revise_review), "--gate-status", "passed", "--fail-unless-ready"]
