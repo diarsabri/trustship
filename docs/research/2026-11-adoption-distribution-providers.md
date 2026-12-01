@@ -14,7 +14,7 @@ provider-neutral distribution. Decisions still open are listed at the end.
 - **Native Windows port:** spec [`specs/native-windows.md`](../../specs/native-windows.md),
   validated on Windows 10 and in the Linux gate image ([validation](../validation.md)).
 - **Distribution research:** official Claude Code, Codex, Gemini CLI and Mistral Vibe
-  documentation and comparable open-source kits (sources in section 8).
+  documentation and comparable open-source kits (sources in section 9).
 
 ## 2. First external install: findings and status
 
@@ -70,9 +70,9 @@ differs from POSIX and is documented in [security](../security.md): a lost race 
 a new-file write can leave an empty file at a junction swapped in by another local
 process. CI now runs on Windows alongside Ubuntu and macOS.
 
-## 4. Install footprint
+## 4. Install footprint (historical 2026-11-09 inventory)
 
-The current install copies 57 files into the application:
+At the time of this audit (2026-11-09, prior to the 27-file full layout and 3-path `--minimal` mode), the install copied 57 files into the application:
 
 | Group | Files | Needs to be in the application repository? |
 |---|---|---|

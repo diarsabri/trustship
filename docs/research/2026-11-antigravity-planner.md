@@ -29,8 +29,8 @@ Orca's upstream documentation says new agent launches can prefill each CLI's per
 
 Research verified upstream documentation and inspected the kit's local code. Account entitlement, live Orca model selection and a Neon-authored task have yet to be verified on the target account. Introduce Neon as experimental in the public launch only after that evidence exists.
 
-## Release placement
+## Release placement (historical note, 2026-11)
 
-The published package is 0.2.0. The simulator and linked-worktree fixes are already merged in the unpublished 0.1.0 candidate. An opt-in Neon planner could join those fixes for the first public announcement after a real pilot, scoped implementation, and review. Pick and test the version to tag after the integration lands.
+At the time of this research note (under the predecessor `orca-agent-workflow` 0.2.0 package), the simulator and linked-worktree fixes were queued ahead of the first public `trustship` 0.1.0 release. An opt-in Neon planner remains experimental until a live pilot, scoped implementation, and review pass on the target account.
 
 The local Orca app reports 1.4.281. The shell did not find an `agy` executable on PATH. Orca may manage its own installation, so verify the actual client and account in Orca before assuming either is available.

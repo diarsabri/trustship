@@ -3,20 +3,21 @@
 Read this when merging custom workflow files or configuring a non-default runtime.
 The target project's instructions and the user's actual request govern the work.
 
-## Required Orca installation
+## Optional Orca installation
 
 Orca's official project is https://github.com/stablyai/orca and its installation
 guide is https://www.onorca.dev/docs/install. The upstream macOS Homebrew command
 is `brew install --cask stablyai/orca/orca`; the full cask name identifies the
 correct app. Use official release downloads for other platforms. Keep these links
-in the application's onboarding so future contributors know the dependency.
+in the application's onboarding when the project uses Orca multi-worktree orchestration.
 
-Check `prerequisites --check-runtime` using the installed helper. Missing CLI and
-unreachable runtime are distinct conditions. Installation/first-launch work follows
-the user's authorization and system prompts; preview/apply perform neither.
+Check `prerequisites --check-runtime` using the installed helper when Orca is desired.
+Missing CLI and unreachable runtime are distinct conditions. Installation/first-launch
+work follows the user's authorization and system prompts; preview/apply perform neither.
 A reachable Orca runtime does not prove model availability, qualification or Docker
-readiness. Report those separately. Offline file preparation can proceed without
-Orca, but task execution must remain explicitly unready until it is available.
+readiness. Report those separately. Standalone `gate`, `review`, `sandbox-worker`,
+`eval-review`, and `decision-brief` work without Orca; Orca-specific workspace/terminal
+orchestration remains unready until Orca is available.
 
 ## Existing instructions and earlier workflow versions
 

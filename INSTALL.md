@@ -1,8 +1,10 @@
 # Install from an existing coding agent
 
 You are the setup agent in the user's existing Claude Code, Codex
-or OpenCode session. The request is to set up this workflow here, including Orca
-when missing. Orca is needed to run the workflow, not to begin its installation.
+or OpenCode session. The request is to set up TrustShip here. Orca is optional—
+standalone `gate`, `review`, `sandbox-worker`, `eval-review`, and `decision-brief`
+work without it; bootstrap Orca only when the user wants multi-worktree orchestration
+and coordinated Orca sessions.
 
 1. Read the target repository's instructions and Git status. Preserve existing
    work. Keep this agent as coordinator while setting up dependencies; do not
@@ -30,11 +32,12 @@ when missing. Orca is needed to run the workflow, not to begin its installation.
    Claude Code, Codex (opt-in, macOS/Linux), and Gemini CLI (opt-in, cross-platform).
    Resolve missing clients and real account preferences; do not silently claim an
    unavailable template provider is ready or enable unsupported worker profiles.
-5. Follow the skill completely. Bootstrap Orca and preview the published install with
-   `uvx trustship@0.1.0 init`. Repeat with `--apply`, merge custom
-   instructions, configure project checks/runtime, and validate the result. The
-   helper's bootstrap plans by default; `bootstrap --apply` performs its supported
-   Orca installation/startup steps when this is within the user's request.
+5. Follow the skill completely. When the user requested Orca multi-worktree
+   orchestration, bootstrap Orca (`bootstrap --apply` performs its supported Orca
+   installation/startup steps when within the user's request); otherwise skip Orca
+   bootstrap. Preview the published install with `uvx trustship@0.1.0 init`, repeat
+   with `--apply`, merge custom instructions, configure project checks/runtime, and
+   validate the result.
 6. Handle steps with your tools when possible. Ask the user only for actual system
    permissions, first-launch choices, sign-in or material preferences you cannot
    resolve. Resume the installation afterward. Never bypass OS security, invent
