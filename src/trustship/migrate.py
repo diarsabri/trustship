@@ -312,7 +312,7 @@ def main() -> int:
     parser.add_argument(
         "--minimal",
         action="store_true",
-        help="Shrink an existing v0.2 project to minimal mode without deleting files",
+        help="Shrink an existing full TrustShip project to minimal mode without deleting files",
     )
     args = parser.parse_args()
     try:
