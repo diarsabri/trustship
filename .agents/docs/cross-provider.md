@@ -19,21 +19,24 @@ Orca wakes the coordinator when they report. Do not poll their inbox.
 
 ## Reviewer provider
 
-`reviewer_provider_differs_from_planner` is `"preferred"`: the reviewer comes from
-a provider other than the planner's. The implementer is always Claude today, so an
-Opus-planned change gets a Codex review, and a Codex-planned change, whose diff the
-Codex coordinator already inspected, gets a Claude review of its spec and result.
+`reviewer_provider_differs_from_planner` is `"preferred"`: when the trusted policy
+enables a reviewer from a different adapter than the planner's (Claude, Codex, or
+cross-platform Gemini CLI; note that adapter IDs are compared directly, so
+`antigravity` and `gemini` count as different adapters), prefer that reviewer. Only
+the opt-in `file-broker` implementer is Claude-only; `sandbox-worker` supports both
+Claude and Codex (`--agent` / `--model` directly without checking `roles.implementer`).
 A fresh session of the same model removes context, not shared blind spots. The
 review record names the planner (`{"agent", "model"}`, or `{"agent": "human"}`).
 
-When the trusted policy enables a reviewer from another provider and that provider
+When the trusted policy enables a reviewer from another adapter and that adapter
 genuinely cannot run, a fresh same-provider review is an accepted, disclosed
 fallback: the record carries `cross_provider_fallback: {"reason": ...}` with one of
 `quota_exhausted`, `launch_failed`, `unqualified` or `model_unavailable`, and the PR
 review summary states it. Preference is never a reason. While the policy enables
-only one provider's reviewers (the default until Codex review is qualified), a
-same-provider review is the normal path and records no fallback. `review-gate`
-enforces both cases; `check` requires the preference in the policy.
+only one provider's reviewers (the default until Codex or Gemini CLI review is
+qualified and enabled), a same-provider review is the normal path and records no
+fallback. `review-gate` enforces both cases; `check` requires the preference in the
+policy.
 
 ## Review evidence
 
@@ -48,12 +51,14 @@ launcher. It reads the policy from `--base` and refuses when its version differs
 from that commit's pin:
 
 ```sh
+HEAD_SHA=$(git rev-parse HEAD)
+BASE_SHA=$(git rev-parse main)
 uvx trustship@BASE_PINNED_VERSION review-gate \
-  --record .tmp/agent-reviews/HEAD/review.json \
-  --launch-receipt .tmp/agent-reviews/HEAD/launch.json \
-  --review-report .tmp/agent-reviews/HEAD/report.md \
-  --sensitive-paths .tmp/agent-reviews/HEAD/sensitive-paths.txt \
-  --head FULL_HEAD_SHA --base FULL_BASE_SHA
+  --record ".tmp/agent-reviews/$HEAD_SHA/review.json" \
+  --launch-receipt ".tmp/agent-reviews/$HEAD_SHA/launch.json" \
+  --review-report ".tmp/agent-reviews/$HEAD_SHA/report.md" \
+  --sensitive-paths ".tmp/agent-reviews/$HEAD_SHA/sensitive-paths.txt" \
+  --head "$HEAD_SHA" --base "$BASE_SHA"
 ```
 
 A runtime inside the checkout (a vendored `.agents/runtime/`, or the kit's own
@@ -67,6 +72,8 @@ checkout unless every one of its files matches the base commit.
 The sensitive list is mandatory even when it is an empty file. Codex records use
 their actual thread ID for both `session_id` and `dispatch_id`, record
 `model_evidence: codex-session-turn-context`, and bind the qualification digest.
+Gemini CLI records use `model_evidence: gemini-session-metadata` and bind their
+`qualification_sha256` digest.
 The validator requires a receipt for the same head with integer zero exit, no
 ended grant and unchanged inputs. It does not prove the reviewer read the files.
 

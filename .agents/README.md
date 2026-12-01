@@ -1,12 +1,13 @@
-# Using this project's Orca workflow
+# Using TrustShip in this repository
 
-This repository uses [TrustShip](https://github.com/diarsabri/trustship) to coordinate planning, sandboxed or file-scoped implementation, isolated checks, and independent review across Claude Code, Codex, Gemini CLI, and opt-in Antigravity (using [Orca](https://github.com/stablyai/orca) for multi-worktree sessions, or standalone `gate`/`review`/`eval-review`/`decision-brief` commands).
+This repository uses [TrustShip](https://github.com/diarsabri/trustship) for base-anchored offline checks (`gate`), fresh cross-provider review (`review` / `review-gate`), and optional delegated workers across Claude Code, Codex, Gemini CLI, and opt-in Antigravity.
 
 ## Setting up a new machine
 
-Ask your coding agent to check this project's workflow configuration and install missing prerequisites (including Orca). The [agent installation procedure](https://github.com/diarsabri/trustship/blob/main/INSTALL.md) guides that setup while preserving this repository's configuration.
+Ask your coding agent to check this project's workflow configuration and install missing prerequisites. The [agent installation procedure](https://github.com/diarsabri/trustship/blob/main/INSTALL.md) guides that setup while preserving this repository's configuration.
 
-- **Orca** manages coding-agent worktrees and sessions and is required for coordinated execution (`orca status --json` checks its runtime). See Orca's [install guide](https://www.onorca.dev/docs/install) and [CLI guide](https://www.onorca.dev/docs/cli/overview) for non-Homebrew platforms or PATH registration.
+- Standalone `gate`, `review`, `sandbox-worker`, `eval-review`, and `decision-brief` work **without Orca**.
+- **[Orca](https://github.com/stablyai/orca)** is optional—use it when you want multi-worktree orchestration and coordinated task sessions (`orca status --json` checks its runtime). See Orca's [install guide](https://www.onorca.dev/docs/install) and [CLI guide](https://www.onorca.dev/docs/cli/overview) for non-Homebrew platforms or PATH registration.
 - OS permission dialogs, first-launch choices, and coding-agent sign-in still require you.
 
 ## Starting a task
@@ -55,8 +56,8 @@ python3 .agents/workflow.py start "Your task" --dry-run
 Projects on the legacy v1 layout (four config files + copied `scripts/agents/`) can preview and apply migration to `.agents/workflow.json` with:
 
 ```sh
-uvx trustship@VERSION migrate
-uvx trustship@VERSION migrate --apply
+uvx trustship@0.1.0 migrate
+uvx trustship@0.1.0 migrate --apply
 ```
 
 `migrate` never deletes old files and stages any differing files under `.tmp/trustship/merge/` for review.

@@ -14,7 +14,7 @@
     "session_id": null,
     "dispatch_id": null,
     "fresh_session": true,
-    "_codex_only": "For agent codex also set model_evidence: codex-session-turn-context and qualification_sha256; session_id and dispatch_id are the Codex thread ID."
+    "_codex_or_gemini_only": "For agent codex set model_evidence: codex-session-turn-context and qualification_sha256 (session_id/dispatch_id = Codex thread ID). For agent gemini set model_evidence: gemini-session-metadata and qualification_sha256."
   },
   "coverage": {
     "complete_diff": false,
