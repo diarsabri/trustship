@@ -12,7 +12,9 @@ initialize an orchestrator or repeat a kickoff prompt.
 ## Establish ownership and scope
 
 Read the project's `AGENTS.md`, `.agents/workflow.json`
-and [workflow](../../WORKFLOW.md), plus relevant application guidance.
+and (in full-layout repos) [workflow](../../WORKFLOW.md), plus relevant application guidance.
+In `--minimal` repositories (`runtime.install_mode: "minimal"`), run workflow commands via
+pinned `uvx trustship@<version>` instead of `python3 .agents/workflow.py`.
 
 - Honor an explicit worker/reviewer assignment or Task/Dispatch IDs first. Follow
   that role and its scope; do not promote yourself to coordinator or dispatch
@@ -33,7 +35,8 @@ installed workspace guidance to prepare a task checkout from committed files.
 Never move, stash or commit unrelated changes to make a checkout clean. Do not
 launch a second writer in an occupied checkout.
 
-`python3 .agents/workflow.py start` is an optional launcher for a **new** coordinator session; do
+`python3 .agents/workflow.py start` (or `uvx trustship@<version> start` in `--minimal` repos)
+is an optional Orca launcher for a **new** coordinator session; do
 not call it as initialization from an existing coordinator. If a separate client
 is actually needed, make one explicit handoff with the objective, workspace,
 branch/HEAD, current scope, evidence and next action; verify the original writer
@@ -47,19 +50,24 @@ constraints that affect the result; continue independent discovery meanwhile.
 Do not ask for approval to read code or perform already authorized routine work.
 
 Check the project's actual verification commands, trusted gate dependencies and
-enabled role/model profiles. Use the current session for discovery; before any
-worker dispatch, resolve coordinator eligibility, account/model availability,
-Orca readiness and scoped adapter probes using the installed guidance. Missing
-readiness blocks the affected dispatch, not independent planning. Never silently
+enabled role/model profiles. Use the current session for discovery. Prerequisites
+depend on the execution path:
+- **Direct coordinator work (default):** No committed spec, Orca, or broker probe is
+  needed; implement on a feature branch, run `gate` (use `--clean` for commit-specific
+  verification), and arrange a fresh review (`review-pr`).
+- **Delegated `sandbox-worker`:** Requires an explicitly approved, committed spec under
+  `specs/` (pass `--base` to anchor sensitive-pattern policy); Orca is optional.
+- **Opt-in `file-broker` dispatch (full layout):** Before dispatch, resolve coordinator
+  eligibility, account/model availability, Orca readiness, and scoped adapter probes.
+Missing readiness blocks the affected dispatch, not independent planning. Never silently
 enable a disabled provider/profile or fall back to an unconstrained worker.
 
-When the implementation plan is bounded, follow
+When delegating a bounded task to a cold worker, follow
 [spec-and-delegate](../spec-and-delegate/SKILL.md): draft the spec, obtain explicit
-approval of that spec and commit it before launching a cold implementer. A task
+approval of that spec and commit it before launching the implementer. A task
 request alone is not approval of a spec that has not yet been written. Reuse an
 existing approved spec when the task remains inside its scope. Direct coordinator
-changes remain possible when delegation adds no value; do not invent a worker or
-an approval ceremony for a small edit.
+changes remain the lightweight default when delegation adds no value.
 
 ## Carry the task through
 

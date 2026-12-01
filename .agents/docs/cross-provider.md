@@ -51,12 +51,14 @@ launcher. It reads the policy from `--base` and refuses when its version differs
 from that commit's pin:
 
 ```sh
+HEAD_SHA=$(git rev-parse HEAD)
+BASE_SHA=$(git rev-parse main)
 uvx trustship@BASE_PINNED_VERSION review-gate \
-  --record .tmp/agent-reviews/<FULL_HEAD_SHA>/review.json \
-  --launch-receipt .tmp/agent-reviews/<FULL_HEAD_SHA>/launch.json \
-  --review-report .tmp/agent-reviews/<FULL_HEAD_SHA>/report.md \
-  --sensitive-paths .tmp/agent-reviews/<FULL_HEAD_SHA>/sensitive-paths.txt \
-  --head FULL_HEAD_SHA --base FULL_BASE_SHA
+  --record ".tmp/agent-reviews/$HEAD_SHA/review.json" \
+  --launch-receipt ".tmp/agent-reviews/$HEAD_SHA/launch.json" \
+  --review-report ".tmp/agent-reviews/$HEAD_SHA/report.md" \
+  --sensitive-paths ".tmp/agent-reviews/$HEAD_SHA/sensitive-paths.txt" \
+  --head "$HEAD_SHA" --base "$BASE_SHA"
 ```
 
 A runtime inside the checkout (a vendored `.agents/runtime/`, or the kit's own

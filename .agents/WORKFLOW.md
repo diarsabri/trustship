@@ -47,9 +47,10 @@ routine actions already inside the approved task.
 After adoption, open Claude Code or Codex in the application and describe your
 task normally. The shared `AGENTS.md` routes substantive implementation through
 [the start-task skill](skills/start-task/SKILL.md). That session becomes
-the coordinator, investigates the goal, then uses `spec-and-delegate` when the plan
-is concrete. Questions, read-only work and small edits stay lightweight; assigned
-workers/reviewers keep their own role, and follow-ups reuse the current task.
+the coordinator, investigates the goal, implements directly on a feature branch (or uses
+`spec-and-delegate` when delegating to a separate worker), runs isolated checks, and
+arranges a fresh review. Questions, read-only work and small edits stay lightweight;
+assigned workers/reviewers keep their own role, and follow-ups reuse the current task.
 
 For an explicit new Orca workspace, use
 `python3 .agents/workflow.py start "Describe your task"` in a clean, committed application
