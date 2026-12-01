@@ -376,14 +376,15 @@ def _copy_no_symlink(src: Path, dst: Path) -> None:
 def _validate_explicit_out(raw_out: Path) -> Path:
     """Reject symlinked --out paths and symlinked ancestors (allowing OS system prefixes)."""
     abs_out = raw_out if raw_out.is_absolute() else (Path.cwd() / raw_out)
-    # Allow OS-managed symlink prefixes of cwd or system tempdir (e.g., macOS /var -> /private/var).
-    allowed_resolved = set()
-    for base in (Path.cwd().resolve(), Path(tempfile.gettempdir()).resolve()):
-        allowed_resolved.add(base)
-        allowed_resolved.update(base.parents)
+    # Allow ONLY the exact path prefixes of cwd or system tempdir (e.g., macOS /var or /tmp),
+    # never a user-created symlink whose target happens to point into cwd or tempdir.
+    allowed_prefixes: set[Path] = set()
+    for base in (Path.cwd(), Path(tempfile.gettempdir())):
+        allowed_prefixes.add(base)
+        allowed_prefixes.update(base.parents)
     for candidate in (abs_out, *abs_out.parents):
         if candidate.is_symlink():
-            if candidate == abs_out or candidate.resolve() not in allowed_resolved:
+            if candidate == abs_out or candidate not in allowed_prefixes:
                 raise ValueError(f"Review output path contains a symlink component: {candidate}")
     return abs_out.resolve()
 
@@ -1311,7 +1312,7 @@ def _default_review_out(root: Path, head_sha: str, *, dry_run: bool = False) -> 
     resolved_root = root.resolve()
     rel_target = f".tmp/agent-reviews/{head_sha}"
     proc = subprocess.run(
-        [task_scope.git_executable(), "-C", str(resolved_root), "check-ignore", "-q", "--", rel_target],
+        [task_scope.git_executable(resolved_root), "-C", str(resolved_root), "check-ignore", "-q", "--", rel_target],
         capture_output=True,
         check=False,
     )

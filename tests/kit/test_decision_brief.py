@@ -490,6 +490,7 @@ class MarkdownRenderingTests(unittest.TestCase):
     def test_render_markdown_for_all_three_routes(self) -> None:
         ready_brief = decision_brief.route_decision(
             _sample_review(verdict="pass", sensitive_files_reviewed=["pyproject.toml"]),
+            gate_status="passed",
             gate_details={
                 "checks_run": ["unittest"],
                 "native_check": _sample_native_check(passed=True),
@@ -763,6 +764,22 @@ class DecisionBriefCliTests(unittest.TestCase):
         unv_payload = json.loads(out_unv)
         self.assertEqual(unv_payload["route"], "escalate")
         self.assertEqual(unv_payload["checks"]["gate_status"], "not_run")
+
+        # Direct route_decision() also defaults to not_run and requires full coverage on pass.
+        direct_default = decision_brief.route_decision(_sample_review(verdict="pass"))
+        self.assertEqual(direct_default["route"], "escalate")
+        self.assertEqual(direct_default["checks"]["gate_status"], "not_run")
+        no_cov = _sample_review(verdict="pass")
+        del no_cov["coverage"]
+        self.assertEqual(
+            decision_brief.route_decision(no_cov, gate_status="passed")["route"], "escalate"
+        )
+        partial_cov = _sample_review(
+            verdict="pass", coverage={"complete_diff": True, "acceptance_criteria": True}
+        )
+        self.assertEqual(
+            decision_brief.route_decision(partial_cov, gate_status="passed")["route"], "escalate"
+        )
 
         # --fail-unless-ready exits 1 on revise
         code_fail_revise, _, _ = _run_cli(

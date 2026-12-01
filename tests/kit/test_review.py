@@ -580,12 +580,20 @@ class StandaloneReviewTests(unittest.TestCase):
             self.assertEqual(code_sym, 1)
             self.assertIn("symlink", err_sym.lower())
 
-            # Deeper symlinked ancestor must also be rejected.
+            # Deeper symlinked ancestor (even pointing to system tempdir) must be rejected.
             code_nested, _, err_nested = _run_main_in(
                 root, ["--base", base, "--out", str(sym_out / "a" / "b"), "--dry-run"]
             )
             self.assertEqual(code_nested, 1)
             self.assertIn("symlink", err_nested.lower())
+
+            sym_to_tmp = self.tmp / "sym-to-tmp"
+            sym_to_tmp.symlink_to(Path(review.tempfile.gettempdir()).resolve())
+            code_tmp_sym, _, err_tmp_sym = _run_main_in(
+                root, ["--base", base, "--out", str(sym_to_tmp / "nested-out"), "--dry-run"]
+            )
+            self.assertEqual(code_tmp_sym, 1)
+            self.assertIn("symlink", err_tmp_sym.lower())
 
             sym_diff = real_target / "full.diff"
             sym_diff.symlink_to(root / "hello.py")
