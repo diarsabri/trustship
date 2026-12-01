@@ -107,13 +107,13 @@ and the project's stack, checks and coordinator. Vendoring ensures the installed
 project uses the same candidate. After publication, preview the pinned package:
 
 ```sh
-uvx trustship@0.1.0 init --target /absolute/project --stack other --check './scripts/test.sh' --coordinator codex
+uvx trustship@0.1.1 init --target /absolute/project --stack other --check './scripts/test.sh' --coordinator codex
 ```
 
 Inspect the proposed actions. Repeat the same command with `--apply` to install.
 Select `--opencode` and `--pre-push-hook` only when requested. Use `--vendor` when
 the team wants to review and commit the runtime. The Git-tag fallback is
-`uvx --from git+https://github.com/diarsabri/trustship@v0.1.0 trustship init` with the same arguments.
+`uvx --from git+https://github.com/diarsabri/trustship@v0.1.1 trustship init` with the same arguments.
 Read the resulting `requires_merge` list and the candidates under
 `.tmp/trustship/merge/` in the target project.
 

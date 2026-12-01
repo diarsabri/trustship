@@ -6,7 +6,7 @@
   },
   "metadata": {
     "description": "Self-hosted marketplace for TrustShip skills and guardrails.",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "homepage": "https://github.com/diarsabri/trustship"
   },
   "plugins": [
@@ -14,7 +14,7 @@
       "name": "trustship",
       "source": "./",
       "description": "Base-anchored offline gates, independent cross-provider review, and sandboxed workflows for AI coding agents.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "author": {
         "name": "diarsabri",
         "url": "https://github.com/diarsabri"

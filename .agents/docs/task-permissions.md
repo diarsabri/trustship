@@ -13,7 +13,7 @@ post-run path auditing—no `plan` manifest or Orca attachment required):
 
 ```sh
 # Default native sandbox worker (preview first with --dry-run; --base anchors sensitive-pattern policy)
-uvx trustship@0.1.0 sandbox-worker --spec specs/TASK.md --base main --agent codex --model gpt-6.2-sol --dry-run
+uvx trustship@0.1.1 sandbox-worker --spec specs/TASK.md --base main --agent codex --model gpt-6.2-sol --dry-run
 ```
 
 ## Opt-in `file-broker` dispatch (Claude MCP file-only broker)
@@ -97,7 +97,7 @@ in-process evidence validation; pass `--out` outside the repo on plain repos wit
 `.tmp/` ignored, and run the separate base-pinned `review-gate` CLI on adopted repos):
 
 ```sh
-uvx trustship@0.1.0 review --base main --reviewer claude:EXACT_CLAUDE_MODEL --dry-run
+uvx trustship@0.1.1 review --base main --reviewer claude:EXACT_CLAUDE_MODEL --dry-run
 ```
 
 The Codex (`codex-review`, macOS/Linux) and Gemini CLI (`gemini-review`,
@@ -130,7 +130,7 @@ python3 .agents/workflow.py codex-review run \
 *(Pass `--model EXACT_MODEL` to the adapter `run` command—`plan` does not take `--model`—and
 use the exact manifest/brief paths printed by `plan`. For Gemini CLI, run
 `gemini-review run --model EXACT_GEMINI_MODEL ...` or unified
-`uvx trustship@0.1.0 review --base "$BASE_SHA" --reviewer gemini:EXACT_GEMINI_MODEL --qualification .tmp/agent-qualification/gemini-reviewer.json`.)*
+`uvx trustship@0.1.1 review --base "$BASE_SHA" --reviewer gemini:EXACT_GEMINI_MODEL --qualification .tmp/agent-qualification/gemini-reviewer.json`.)*
 
 The adapters freeze permitted Git blobs/evidence into a separate folder, run under
 isolated read-only settings, supervise only their owned child, and store the
@@ -150,7 +150,7 @@ runtime receives no network, host environment or bind mount.
 ```sh
 python3 .agents/workflow.py gate --ref FULL_TRUSTED_SHA --clean --self-test 'python3 -c "print(1)"'
 # Standalone stdlib preset (use --preset python-deps --cmd "pytest" when pytest is in base dependencies):
-uvx trustship@0.1.0 gate --base main --clean --preset stdlib --cmd "python3 -m unittest discover -s tests -q"
+uvx trustship@0.1.1 gate --base main --clean --preset stdlib --cmd "python3 -m unittest discover -s tests -q"
 ```
 
 Default ref is origin's default branch (`origin/HEAD`), so the branch under test never

@@ -70,7 +70,7 @@ class SandboxWorkerTests(unittest.TestCase):
             ".agents/workflow.json": json.dumps(
                 {
                     "version": 1,
-                    "runtime": {"package": "trustship", "version": "0.1.0"},
+                    "runtime": {"package": "trustship", "version": "0.1.1"},
                     "project": {"name": "Example", "repository": "example/app"},
                     "roles": {},
                     "sensitive_patterns": ["docs/secret-*.md"],

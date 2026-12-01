@@ -56,8 +56,8 @@ python3 .agents/workflow.py start "Your task" --dry-run
 Projects on the legacy v1 layout (four config files + copied `scripts/agents/`) can preview and apply migration to `.agents/workflow.json` with:
 
 ```sh
-uvx trustship@0.1.0 migrate
-uvx trustship@0.1.0 migrate --apply
+uvx trustship@0.1.1 migrate
+uvx trustship@0.1.1 migrate --apply
 ```
 
 `migrate` never deletes old files and stages any differing files under `.tmp/trustship/merge/` for review.

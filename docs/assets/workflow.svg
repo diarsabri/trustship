@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 315" width="920" height="315" role="img" aria-label="TrustShip workflow: Default path (Build normally, Offline Docker gate, Fresh review, Human merge) and Optional delegation chain (Draft spec, You approve, Delegated worker feeding into Offline Docker gate)">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0d1117"/>
+      <stop offset="100%" stop-color="#131922"/>
+    </linearGradient>
+    <linearGradient id="accent1" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#22d3ee"/>
+    </linearGradient>
+    <linearGradient id="accent2" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+    <linearGradient id="accent3" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#a78bfa"/>
+      <stop offset="100%" stop-color="#818cf8"/>
+    </linearGradient>
+    <linearGradient id="accent4" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+    <marker id="arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
+    </marker>
+    <marker id="arrow-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa"/>
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 14px; font-weight: 700; fill: #f1f5f9; }
+      .opt-title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 12.5px; font-weight: 700; fill: #e2e8f0; }
+      .sub { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 11.5px; fill: #94a3b8; }
+      .opt-sub { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 10.5px; fill: #94a3b8; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10.5px; font-weight: 600; }
+      .step { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; }
+      .flow { stroke-dasharray: 6 6; animation: dash 1.8s linear infinite; }
+      .flow-slow { stroke-dasharray: 5 5; animation: dash 2.6s linear infinite; }
+      .pulse { animation: pulse 2.6s ease-in-out infinite; }
+      @keyframes dash {
+        from { stroke-dashoffset: 24; }
+        to { stroke-dashoffset: 0; }
+      }
+      @keyframes pulse {
+        0%, 100% { opacity: 0.55; }
+        50% { opacity: 1; }
+      }
+    </style>
+  </defs>
+
+  <!-- Canvas -->
+  <rect x="1" y="1" width="918" height="313" rx="14" fill="url(#bg)" stroke="#30363d" stroke-width="1.5"/>
+
+  <!-- Section label: Default workflow -->
+  <text x="26" y="24" class="step" fill="#64748b">DEFAULT WORKFLOW</text>
+
+  <!-- Stage 1: Build normally -->
+  <g transform="translate(26, 36)">
+    <rect width="184" height="122" rx="10" fill="#161b22" stroke="#30363d" stroke-width="1.2"/>
+    <rect width="184" height="4" rx="2" fill="url(#accent1)"/>
+    <text x="14" y="25" class="step" fill="#38bdf8">STEP 01</text>
+    <circle cx="166" cy="21" r="3.5" fill="#38bdf8" class="pulse"/>
+    <text x="14" y="48" class="title">Build normally</text>
+    <text x="14" y="67" class="sub">Any coding agent or editor</text>
+    <text x="14" y="83" class="sub">on a feature branch</text>
+    <rect x="14" y="94" width="156" height="20" rx="5" fill="#0f2332" stroke="#1e3a5f" stroke-width="0.8"/>
+    <text x="92" y="108" text-anchor="middle" class="mono" fill="#7dd3fc">no spec ceremony</text>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <line x1="212" y1="97" x2="250" y2="97" stroke="#38bdf8" stroke-width="2" class="flow" marker-end="url(#arrow-cyan)"/>
+
+  <!-- Stage 2: Offline Gate -->
+  <g transform="translate(256, 36)">
+    <rect width="184" height="122" rx="10" fill="#161b22" stroke="#30363d" stroke-width="1.2"/>
+    <rect width="184" height="4" rx="2" fill="url(#accent2)"/>
+    <text x="14" y="25" class="step" fill="#34d399">STEP 02</text>
+    <circle cx="166" cy="21" r="3.5" fill="#34d399" class="pulse"/>
+    <text x="14" y="48" class="title">Offline Docker gate</text>
+    <text x="14" y="67" class="sub">Trusted base image &amp; rules</text>
+    <text x="14" y="83" class="sub">zero network or host env</text>
+    <rect x="14" y="94" width="156" height="20" rx="5" fill="#0d261e" stroke="#14532d" stroke-width="0.8"/>
+    <text x="92" y="108" text-anchor="middle" class="mono" fill="#6ee7b7">trustship gate</text>
+  </g>
+
+  <!-- Connector 2 -> 3 -->
+  <line x1="442" y1="97" x2="480" y2="97" stroke="#34d399" stroke-width="2" class="flow" marker-end="url(#arrow-green)"/>
+
+  <!-- Stage 3: Fresh Review -->
+  <g transform="translate(486, 36)">
+    <rect width="184" height="122" rx="10" fill="#161b22" stroke="#30363d" stroke-width="1.2"/>
+    <rect width="184" height="4" rx="2" fill="url(#accent3)"/>
+    <text x="14" y="25" class="step" fill="#a78bfa">STEP 03</text>
+    <circle cx="166" cy="21" r="3.5" fill="#a78bfa" class="pulse"/>
+    <text x="14" y="48" class="title">Fresh review</text>
+    <text x="14" y="67" class="sub">Read-only second opinion</text>
+    <text x="14" y="83" class="sub">full diff + sensitive checks</text>
+    <rect x="14" y="94" width="156" height="20" rx="5" fill="#1d1836" stroke="#3b2f6b" stroke-width="0.8"/>
+    <text x="92" y="108" text-anchor="middle" class="mono" fill="#c4b5fd">trustship review</text>
+  </g>
+
+  <!-- Connector 3 -> 4 -->
+  <line x1="672" y1="97" x2="710" y2="97" stroke="#a78bfa" stroke-width="2" class="flow" marker-end="url(#arrow-violet)"/>
+
+  <!-- Stage 4: Human Merge -->
+  <g transform="translate(716, 36)">
+    <rect width="178" height="122" rx="10" fill="#161b22" stroke="#30363d" stroke-width="1.2"/>
+    <rect width="178" height="4" rx="2" fill="url(#accent4)"/>
+    <text x="14" y="25" class="step" fill="#fbbf24">STEP 04</text>
+    <circle cx="160" cy="21" r="3.5" fill="#fbbf24" class="pulse"/>
+    <text x="14" y="48" class="title">Human merge</text>
+    <text x="14" y="67" class="sub">Diff, checks &amp; findings</text>
+    <text x="14" y="83" class="sub">you own the final call</text>
+    <rect x="14" y="94" width="150" height="20" rx="5" fill="#2b210d" stroke="#78350f" stroke-width="0.8"/>
+    <text x="89" y="108" text-anchor="middle" class="mono" fill="#fde68a">decision-brief</text>
+  </g>
+
+  <!-- Optional delegation container & 3-step chain -->
+  <rect x="26" y="182" width="566" height="82" rx="10" fill="#11161d" stroke="#334155" stroke-width="1.1" stroke-dasharray="4 3"/>
+  <text x="40" y="199" class="step" fill="#94a3b8">OPTIONAL DELEGATION (FOR LARGER OR RISKIER TASKS)</text>
+
+  <!-- Opt 1: Draft spec -->
+  <g transform="translate(40, 209)">
+    <rect width="142" height="44" rx="7" fill="#161b22" stroke="#334155" stroke-width="1"/>
+    <text x="12" y="19" class="opt-title">1. Draft spec</text>
+    <text x="12" y="34" class="opt-sub">Goal, rules &amp; checks</text>
+  </g>
+  <line x1="184" y1="231" x2="208" y2="231" stroke="#64748b" stroke-width="1.5" class="flow-slow" marker-end="url(#arrow-muted)"/>
+
+  <!-- Opt 2: Human approval -->
+  <g transform="translate(212, 209)">
+    <rect width="146" height="44" rx="7" fill="#161b22" stroke="#78350f" stroke-width="1"/>
+    <text x="12" y="19" class="opt-title" fill="#fde68a">2. You approve</text>
+    <text x="12" y="34" class="opt-sub">Commit under specs/</text>
+  </g>
+  <line x1="360" y1="231" x2="384" y2="231" stroke="#64748b" stroke-width="1.5" class="flow-slow" marker-end="url(#arrow-muted)"/>
+
+  <!-- Opt 3: Scoped worker -->
+  <g transform="translate(388, 209)">
+    <rect width="190" height="44" rx="7" fill="#161b22" stroke="#1e3a5f" stroke-width="1"/>
+    <text x="12" y="19" class="opt-title">3. Delegated worker</text>
+    <text x="12" y="34" class="mono" fill="#7dd3fc">sandbox-worker / file-broker</text>
+  </g>
+
+  <!-- Connector from Optional Worker up into Step 02 (Offline Docker gate) -->
+  <path d="M 483 209 L 483 172 L 348 172 L 348 162" fill="none" stroke="#34d399" stroke-width="1.7" class="flow-slow" marker-end="url(#arrow-green)"/>
+
+  <!-- Right-side stack pills -->
+  <g transform="translate(612, 184)">
+    <rect x="0" y="0" width="282" height="24" rx="12" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+    <text x="141" y="16" text-anchor="middle" class="mono" fill="#94a3b8">zero dependencies · Python 3.11+</text>
+
+    <rect x="0" y="30" width="282" height="24" rx="12" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+    <text x="141" y="46" text-anchor="middle" class="mono" fill="#94a3b8">base-pinned rules · fail-closed</text>
+
+    <rect x="0" y="60" width="282" height="24" rx="12" fill="#161b22" stroke="#30363d" stroke-width="1"/>
+    <text x="141" y="76" text-anchor="middle" class="mono" fill="#94a3b8">macOS · Linux · Windows</text>
+  </g>
+
+  <!-- Bottom note -->
+  <text x="26" y="294" class="opt-sub" fill="#64748b">Direct work enters at Step 01 · Delegated work requires an approved committed spec before the worker runs · Both paths finish at Steps 02–04</text>
+</svg>

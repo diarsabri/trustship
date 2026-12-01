@@ -35,7 +35,7 @@ and coordinated Orca sessions.
 5. Follow the skill completely. When the user requested Orca multi-worktree
    orchestration, bootstrap Orca (`bootstrap --apply` performs its supported Orca
    installation/startup steps when within the user's request); otherwise skip Orca
-   bootstrap. Preview the published install with `uvx trustship@0.1.0 init`, repeat
+   bootstrap. Preview the published install with `uvx trustship@0.1.1 init`, repeat
    with `--apply`, merge custom instructions, configure project checks/runtime, and
    validate the result.
 6. Handle steps with your tools when possible. Ask the user only for actual system

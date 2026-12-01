@@ -13,13 +13,13 @@ BASE=main                   # must be distinct from HEAD
 MODEL=claude-opus-5-5       # replace with an exact model ID available to your account
 
 # 1. Run checks inside a disposable offline Docker container built from $BASE (requires local Docker)
-uvx trustship@0.1.0 gate --base "$BASE" --preset stdlib --cmd "python3 -V"
+uvx trustship@0.1.1 gate --base "$BASE" --preset stdlib --cmd "python3 -V"
 # Optional Python project with pytest in base dependencies:
-# uvx trustship@0.1.0 gate --base "$BASE" --preset python-deps --cmd "pytest"
+# uvx trustship@0.1.1 gate --base "$BASE" --preset python-deps --cmd "pytest"
 
 # 2. Preview a fresh read-only review (0 model calls; writes no review.json).
 #    Drop --dry-run (requires signed-in provider CLI) for a live review; standalone writes to a private external temp dir when .tmp/ is not gitignored.
-uvx trustship@0.1.0 review --base "$BASE" --reviewer "claude:$MODEL" --dry-run
+uvx trustship@0.1.1 review --base "$BASE" --reviewer "claude:$MODEL" --dry-run
 ```
 
 If you like the verification loop and want base-pinned policy, reusable skills, or optional delegated workers, continue to Option B below.
@@ -30,7 +30,7 @@ If you like the verification loop and want base-pinned policy, reusable skills, 
 
 ### 1. Set up once
 
-To adopt **without Orca**, run `uvx trustship@0.1.0 init --target . --apply` (add `--minimal` for the 3-path layout) and configure `project.checks` in `.agents/workflow.json` (see [manual setup steps](setup-reference.md#manual-setup-or-automation)). Or open your project in Claude Code, Codex, or OpenCode and paste:
+To adopt **without Orca**, run `uvx trustship@0.1.1 init --target . --apply` (add `--minimal` for the 3-path layout) and configure `project.checks` in `.agents/workflow.json` (see [manual setup steps](setup-reference.md#manual-setup-or-automation)). Or open your project in Claude Code, Codex, or OpenCode and paste:
 
 ```text
 Set up https://github.com/diarsabri/trustship in this project.
@@ -42,7 +42,7 @@ Your assistant checks what is installed, prepares the project instructions, and 
 
 For an adopted repo, Claude Code or Codex can coordinate (with Gemini CLI and opt-in Antigravity available as planners). Independent review supports Claude Code, Codex (opt-in, macOS/Linux), or Gemini CLI (opt-in, cross-platform), and isolated project checks run in Docker (`stdlib`, `python-deps`, `node` presets, or a custom Dockerfile). Optional delegated implementation supports Claude or Codex via `sandbox-worker`, or Claude Code via the opt-in `file-broker`. If setup stops, use the [setup reference](setup-reference.md) or check [which tools are supported](compatibility.md).
 
-If you prefer a terminal, `uvx trustship@0.1.0 init` previews the setup files (add `--minimal` for the 3-path layout). Follow the [manual setup steps](setup-reference.md#manual-setup-or-automation) to finish.
+If you prefer a terminal, `uvx trustship@0.1.1 init` previews the setup files (add `--minimal` for the 3-path layout). Follow the [manual setup steps](setup-reference.md#manual-setup-or-automation) to finish.
 
 ### 2. Describe the change
 
