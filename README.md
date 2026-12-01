@@ -1,14 +1,20 @@
+<div align="center">
+
 # TrustShip
 
-**A lightweight safety harness for AI coding agents — offline container checks, fresh second-opinion reviews, and optional delegated workers. Works standalone on any Git repo via `uvx` (no Orca or config files required).**
+**A lightweight safety harness for AI coding agents — offline container checks, fresh second-opinion reviews, and optional delegated workers. Works standalone on any Git repo via `uvx`.**
 
-```mermaid
-flowchart LR
-    B["Build normally<br/>any agent or editor"] --> G["Offline checks<br/>trustship gate"]
-    G --> R["Fresh review<br/>trustship review"]
-    R --> H["Human merge"]
-    D["Optional delegation<br/>spec → worker"] -.-> G
-```
+[![PyPI](https://img.shields.io/pypi/v/trustship?color=34d399&label=pypi)](https://pypi.org/project/trustship/)
+[![Python](https://img.shields.io/badge/python-3.11%2B-38bdf8)](https://www.python.org/)
+[![Dependencies](https://img.shields.io/badge/dependencies-zero-a78bfa)](pyproject.toml)
+[![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-fbbf24)](docs/compatibility.md)
+[![License](https://img.shields.io/badge/license-MIT-94a3b8)](LICENSE)
+
+<br/>
+
+![TrustShip workflow: Build normally, Offline Docker gate, Fresh review, Human merge](docs/assets/workflow.svg)
+
+</div>
 
 TrustShip is a zero-dependency Python 3.11+ CLI (`trustship`) plus **6 reusable skills**. Keep coding with Claude Code, Codex, Gemini CLI, or Antigravity as usual—TrustShip puts an independent check-and-review loop between "the AI wrote code" and "I'm merging this."
 
@@ -50,13 +56,13 @@ BASE=HEAD~1                 # or main on a feature branch
 MODEL=claude-opus-5-5       # replace with an exact model ID for your account
 
 # Offline container checks
-uvx trustship@0.1.0 gate --base "$BASE" --preset stdlib --cmd "python3 -V"
+uvx trustship@0.1.1 gate --base "$BASE" --preset stdlib --cmd "python3 -V"
 
 # Preview a fresh read-only review (0 model calls; drop --dry-run for a live review)
-uvx trustship@0.1.0 review --base "$BASE" --reviewer "claude:$MODEL" --dry-run
+uvx trustship@0.1.1 review --base "$BASE" --reviewer "claude:$MODEL" --dry-run
 
 # Benchmark a reviewer on labeled synthetic diffs
-uvx trustship@0.1.0 eval-review --dry-run
+uvx trustship@0.1.1 eval-review --dry-run
 ```
 
 See [docs/getting-started.md](docs/getting-started.md) for live review flags, `decision-brief`, and `python-deps`/`node` presets.
@@ -87,8 +93,8 @@ Model calls: 0. Independent model review: not run.
 Preview first, then apply (add `--minimal` for just **3 files** instead of the full 27-file layout):
 
 ```sh
-uvx trustship@0.1.0 init --target ./my-project
-uvx trustship@0.1.0 init --target ./my-project --apply
+uvx trustship@0.1.1 init --target ./my-project
+uvx trustship@0.1.1 init --target ./my-project --apply
 ```
 
 Or let your coding agent (Claude Code, Codex, or OpenCode) set it up:

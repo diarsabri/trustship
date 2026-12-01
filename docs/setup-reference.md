@@ -167,9 +167,9 @@ is off by default, and it never replaces the Claude or Codex coordinator.
    it validates the ID before writing any file:
 
    ```sh
-   uvx trustship@0.1.0 init --target ./my-project --coordinator claude \
+   uvx trustship@0.1.1 init --target ./my-project --coordinator claude \
      --antigravity-planner gemini-4-neon-high
-   uvx trustship@0.1.0 init --target ./my-project --coordinator claude \
+   uvx trustship@0.1.1 init --target ./my-project --coordinator claude \
      --antigravity-planner gemini-4-neon-high --apply
    ```
 
@@ -242,11 +242,11 @@ From the parent directory of your project, preview the files the published versi
 will add, review the output, then apply the same setup (or pass an absolute path):
 
 ```sh
-uvx trustship@0.1.0 init --target ./my-project --coordinator codex
-uvx trustship@0.1.0 init --target ./my-project --coordinator codex --apply
+uvx trustship@0.1.1 init --target ./my-project --coordinator codex
+uvx trustship@0.1.1 init --target ./my-project --coordinator codex --apply
 ```
 
-The Git-tag fallback is `uvx --from git+https://github.com/diarsabri/trustship@v0.1.0 trustship init`.
+The Git-tag fallback is `uvx --from git+https://github.com/diarsabri/trustship@v0.1.1 trustship init`.
 Add `--vendor --apply` to keep the runtime in the application.
 
 It detects Python/Node projects and suggests checks without executing them; edit

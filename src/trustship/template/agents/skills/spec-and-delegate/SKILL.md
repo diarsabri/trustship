@@ -29,7 +29,7 @@ finish discovery with the coordinator before treating it as bounded implementati
      lets Claude or Codex iterate with local tests/linters under the native client
      permission boundary, audits changed paths after execution, and writes a receipt
      under `.tmp/sandbox-workers/<starting-sha>-<agent>/`:
-     `uvx trustship@0.1.0 sandbox-worker --spec specs/TASK.md --base main --agent codex --model gpt-6.2-sol --dry-run`
+     `uvx trustship@0.1.1 sandbox-worker --spec specs/TASK.md --base main --agent codex --model gpt-6.2-sol --dry-run`
    - **File-only MCP broker (opt-in `plan --confinement file-broker`, full layout):**
      generate the manifest and brief with
      `python3 .agents/workflow.py plan --spec specs/TASK.md --role implementer --confinement file-broker`,

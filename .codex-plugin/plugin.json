@@ -1,6 +1,6 @@
 {
   "name": "trustship",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Base-anchored offline gates, independent cross-provider review, and sandboxed workflows for AI coding agents.",
   "author": {
     "name": "diarsabri",

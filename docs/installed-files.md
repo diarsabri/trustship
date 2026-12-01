@@ -1,6 +1,6 @@
 # Installed files & CLI reference
 
-Running `uvx trustship@0.1.0 init --target ./my-project --apply` installs **27 files** into the target repository by default. Pass `--minimal` to install only **3 paths** (`.agents/workflow.json`, `AGENTS.md`, `.gitignore`) when using per-user plugin/skill installs (`.claude-plugin/` or `.codex-plugin/`).
+Running `uvx trustship@0.1.1 init --target ./my-project --apply` installs **27 files** into the target repository by default. Pass `--minimal` to install only **3 paths** (`.agents/workflow.json`, `AGENTS.md`, `.gitignore`) when using per-user plugin/skill installs (`.claude-plugin/` or `.codex-plugin/`).
 
 The `trustship` Python package stays external unless you pass `--vendor` (only the thin `.agents/workflow.py` launcher and `.agents/skills/session-recover/scripts/session_context.py` ship in full mode), and `init` **never** writes into `README.md`, `LICENSE`, `docs/`, `tests/`, `specs/`, or `scripts/`.
 
@@ -112,7 +112,7 @@ Five 12-line wrappers (`start-task`, `spec-and-delegate`, `review-pr`, `project-
 
 | Flag | Added files | What it installs |
 | --- | --- | --- |
-| `--minimal` | **3 paths total** | Installs only `.agents/workflow.json` (`runtime.install_mode: "minimal"`), compact `AGENTS.md` (merge candidate if existing), and `.gitignore` `.tmp/` rule. Mutually exclusive with `--vendor`, `--opencode`, and `--pre-push-hook`. Run `check`, `gate`, `review`, `status`, and `start` (with Orca prerequisites) via pinned `uvx trustship@0.1.0 ...` (`.agents/workflow.py` and `plan` require full adoption; `start`/`status` minimal support ships after `0.1.0`). To switch an existing full checkout to minimal mode, use `migrate --minimal` (updates pin and reports `requires_merge`, `removable`, and `review_before_removing` without deleting files). |
+| `--minimal` | **3 paths total** | Installs only `.agents/workflow.json` (`runtime.install_mode: "minimal"`), compact `AGENTS.md` (merge candidate if existing), and `.gitignore` `.tmp/` rule. Mutually exclusive with `--vendor`, `--opencode`, and `--pre-push-hook`. Run `check`, `gate`, `review`, `status`, and `start` (with Orca prerequisites) via pinned `uvx trustship@0.1.1 ...` (`.agents/workflow.py` and `plan` require full adoption). To switch an existing full checkout to minimal mode, use `migrate --minimal` (updates pin and reports `requires_merge`, `removable`, and `review_before_removing` without deleting files). |
 | `--opencode` | **+5 files** (32 total) | Thin command adapters in `.opencode/commands/{start-task,spec-and-delegate,review-pr,project-handoff,session-recover}.md` routing OpenCode to `AGENTS.md` and `.agents/skills/`. |
 | `--pre-push-hook` | **+1 file** (28 total) | Executable `.githooks/pre-push` script blocking direct pushes to `main` and `master`. Not enabled automatically; activate with `git config core.hooksPath .githooks`. |
 | `--vendor` | **+62 files** (89 total) | Copies the entire `trustship` package into `.agents/runtime/trustship/` (25 Python modules, 3 gate Dockerfiles, `sensitive.json`, and 33 packaged template files) so `.agents/workflow.py` runs completely offline without `uvx` or PyPI. |
@@ -156,7 +156,7 @@ Because `--minimal` omits `.agents/skills/` from the repository, install the 5 w
 
 ## CLI reference (`trustship` / `.agents/workflow.py`)
 
-In full adoption, run commands through `python3 .agents/workflow.py <command>` (or `python` / `py -3` on Windows). In `--minimal` mode or standalone plain repos, invoke `uvx trustship@0.1.0 <command>` directly (full adoption is required for `.agents/workflow.py` and `plan`; newer flags such as `gate --clean`, `sandbox-worker --base`, and minimal `start`/`status` ship in the next release after `0.1.0`):
+In full adoption, run commands through `python3 .agents/workflow.py <command>` (or `python` / `py -3` on Windows). In `--minimal` mode or standalone plain repos, invoke `uvx trustship@0.1.1 <command>` directly (full adoption is required for `.agents/workflow.py` and `plan`):
 
 | Command | Purpose |
 | --- | --- |

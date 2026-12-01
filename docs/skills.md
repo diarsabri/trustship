@@ -39,7 +39,7 @@ flowchart TD
 - **What it does:**
   1. Inspects Git status, existing instructions (`AGENTS.md`, `CLAUDE.md`), stack, and checks without disturbing unrelated work.
   2. When Orca multi-worktree orchestration is requested, runs `adopt.py prerequisites` / `adopt.py bootstrap --apply` to detect or install Orca (automated via Homebrew on macOS; guided on Linux/Windows).
-  3. Previews and applies `uvx trustship@0.1.0 init`, then merges any differing files staged under `.tmp/trustship/merge/`.
+  3. Previews and applies `uvx trustship@0.1.1 init`, then merges any differing files staged under `.tmp/trustship/merge/`.
   4. Configures real check commands, exact model IDs, and Docker gate settings in `.agents/workflow.json`.
   5. Verifies the result (`workflow.py check`, `doctor`, `status`, and reviewed `gate`) and, when Orca is used, optionally hands off into a fresh Orca coordinator session (`workflow.py start --wait-for-task`).
 - **Bundled assets:**
