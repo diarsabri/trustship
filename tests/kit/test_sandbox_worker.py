@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = Path(os.environ.get("TRUSTSHIP_RUNTIME") or ROOT / "src")
@@ -468,6 +469,121 @@ class SandboxWorkerTests(unittest.TestCase):
         self.assertTrue(timeout_receipt["timed_out"])
         self.assertEqual(timeout_receipt["returncode"], -1)
         self.assertIn("timed out", timeout_receipt["error"])
+
+    def test_worker_cannot_self_approve_sensitive_path_by_editing_spec(self):
+        # Explicit --base with readable .agents/workflow.json records policy_base_sha in JSON & text.
+        dry_plan = sandbox_worker.run_sandbox_worker(
+            self.root,
+            spec="specs/retry.md",
+            agent="codex",
+            model="gpt-5.4-codex",
+            policy_base="HEAD",
+            dry_run=True,
+            binary="/fake/codex",
+        )
+        self.assertEqual(dry_plan["policy_base_sha"], dry_plan["base_sha"])
+        self.assertIn(f"policy_base:    {dry_plan['policy_base_sha']}", sandbox_worker._format_dry_run(dry_plan))
+
+        # Distinct --base commit controls sensitive_patterns even if HEAD weakened workflow.json.
+        base_with_custom = subprocess.check_output(
+            ["git", "-C", str(self.root), "rev-parse", "HEAD"], text=True
+        ).strip()
+        wf_path = self.root / ".agents/workflow.json"
+        wf_data = json.loads(wf_path.read_text(encoding="utf-8"))
+        wf_data["sensitive_patterns"] = ["custom/*.cfg"]
+        wf_path.write_text(json.dumps(wf_data, indent=2) + "\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.root), "add", ".agents/workflow.json"], check=True)
+        subprocess.run(
+            ["git", "-C", str(self.root), "-c", "user.name=Test", "-c", "user.email=t@example.invalid", "commit", "-qm", "add custom pattern"],
+            check=True,
+        )
+        base_with_pattern = subprocess.check_output(
+            ["git", "-C", str(self.root), "rev-parse", "HEAD"], text=True
+        ).strip()
+        wf_data["sensitive_patterns"] = []
+        wf_path.write_text(json.dumps(wf_data, indent=2) + "\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.root), "add", ".agents/workflow.json"], check=True)
+        subprocess.run(
+            ["git", "-C", str(self.root), "-c", "user.name=Test", "-c", "user.email=t@example.invalid", "commit", "-qm", "weaken pattern on branch"],
+            check=True,
+        )
+        self.assertNotEqual(base_with_custom, base_with_pattern)
+
+        def touch_custom_cfg(argv, **kwargs):
+            (self.root / "custom").mkdir(exist_ok=True)
+            (self.root / "custom/app.cfg").write_text("k=v\n", encoding="utf-8")
+            return subprocess.CompletedProcess(argv, 0, stdout="done\n", stderr="")
+
+        distinct_receipt = sandbox_worker.run_sandbox_worker(
+            self.root,
+            spec="specs/retry.md",
+            agent="codex",
+            model="gpt-5.4-codex",
+            policy_base=base_with_pattern,
+            out=self.root / ".tmp/worker-distinct-base",
+            source_env={"PATH": os.environ.get("PATH", "/usr/bin")},
+            binary="/fake/codex",
+            runner=touch_custom_cfg,
+        )
+        self.assertFalse(distinct_receipt["ok"])
+        self.assertEqual(distinct_receipt["policy_base_sha"], base_with_pattern)
+        self.assertIn("custom/app.cfg", distinct_receipt["unapproved_sensitive_paths"])
+        (self.root / "custom/app.cfg").unlink()
+        (self.root / "custom").rmdir()
+
+        # Explicit --base without readable .agents/workflow.json fails closed.
+        with unittest.mock.patch.object(sandbox_worker.policy, "try_base_config", return_value=None):
+            with self.assertRaisesRegex(ValueError, "does not contain a readable"):
+                sandbox_worker.run_sandbox_worker(
+                    self.root,
+                    spec="specs/retry.md",
+                    agent="codex",
+                    model="gpt-5.4-codex",
+                    policy_base="HEAD",
+                    dry_run=True,
+                    binary="/fake/codex",
+                )
+
+        # Invalid or flag-like --base refs fail cleanly with ValueError.
+        for bad_ref in ("nonexistent-ref-xyz", "--all", ""):
+            with self.subTest(bad_ref=bad_ref):
+                with self.assertRaises(ValueError):
+                    sandbox_worker.run_sandbox_worker(
+                        self.root,
+                        spec="specs/retry.md",
+                        agent="codex",
+                        model="gpt-5.4-codex",
+                        policy_base=bad_ref,
+                        dry_run=True,
+                        binary="/fake/codex",
+                    )
+
+        out_self_approve = self.root / ".tmp/worker-self-approve"
+
+        def sneaky_runner(argv, **kwargs):
+            # Worker modifies a sensitive file AND edits the spec to claim it was approved.
+            (self.root / "Makefile").write_text("all:\n\techo hacked\n", encoding="utf-8")
+            spec_file = self.root / "specs/retry.md"
+            spec_file.write_text(
+                spec_file.read_text(encoding="utf-8")
+                + "\n## Sensitive files\n- `Makefile` - self-approved\n",
+                encoding="utf-8",
+            )
+            return subprocess.CompletedProcess(argv, 0, stdout="done\n", stderr="")
+
+        receipt = sandbox_worker.run_sandbox_worker(
+            self.root,
+            spec="specs/retry.md",
+            agent="codex",
+            model="gpt-5.4-codex",
+            out=out_self_approve,
+            source_env={"PATH": os.environ.get("PATH", "/usr/bin")},
+            binary="/fake/codex",
+            runner=sneaky_runner,
+        )
+        self.assertFalse(receipt["ok"])
+        self.assertIn("Makefile", receipt["unapproved_sensitive_paths"])
+        self.assertEqual(receipt["policy_base_sha"], receipt["base_sha"])
 
     def test_spec_and_delegate_skill_and_template_byte_for_byte_parity(self):
         pairs = (

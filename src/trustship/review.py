@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 from pathlib import Path
@@ -357,6 +358,37 @@ def _lines_text(items: list[str]) -> str:
     return ("\n".join(items) + "\n") if items else ""
 
 
+def _write_no_symlink(path: Path, data: str | bytes) -> None:
+    if path.is_symlink():
+        raise ValueError(f"Refusing to overwrite symlinked artifact: {path}")
+    if isinstance(data, bytes):
+        path.write_bytes(data)
+    else:
+        path.write_text(data, encoding="utf-8", newline="\n")
+
+
+def _copy_no_symlink(src: Path, dst: Path) -> None:
+    if dst.is_symlink():
+        raise ValueError(f"Refusing to overwrite symlinked artifact: {dst}")
+    shutil.copyfile(src, dst)
+
+
+def _validate_explicit_out(raw_out: Path) -> Path:
+    """Reject symlinked --out paths and symlinked ancestors (allowing OS system prefixes)."""
+    abs_out = raw_out if raw_out.is_absolute() else (Path.cwd() / raw_out)
+    # Allow ONLY the exact path prefixes of cwd or system tempdir (e.g., macOS /var or /tmp),
+    # never a user-created symlink whose target happens to point into cwd or tempdir.
+    allowed_prefixes: set[Path] = set()
+    for base in (Path.cwd(), Path(tempfile.gettempdir())):
+        allowed_prefixes.add(base)
+        allowed_prefixes.update(base.parents)
+    for candidate in (abs_out, *abs_out.parents):
+        if candidate.is_symlink():
+            if candidate == abs_out or candidate not in allowed_prefixes:
+                raise ValueError(f"Review output path contains a symlink component: {candidate}")
+    return abs_out.resolve()
+
+
 def write_frozen_evidence(
     out: Path,
     *,
@@ -367,50 +399,40 @@ def write_frozen_evidence(
     checks_path: Path | None,
 ) -> dict[str, Path]:
     """Write frozen diff, path lists, base contract, and optional inputs into out."""
+    if out.is_symlink():
+        raise ValueError(f"Review output path cannot be a symlink: {out}")
     out.mkdir(parents=True, exist_ok=True)
     paths: dict[str, Path] = {}
 
     diff_file = out / "full.diff"
-    diff_file.write_text(evidence["full_diff"], encoding="utf-8", newline="\n")
+    _write_no_symlink(diff_file, evidence["full_diff"])
     paths["diff"] = diff_file
 
     changed_file = out / "changed-paths.txt"
-    changed_file.write_text(
-        _lines_text(evidence["changed_paths"]), encoding="utf-8", newline="\n"
-    )
+    _write_no_symlink(changed_file, _lines_text(evidence["changed_paths"]))
     paths["changed_paths"] = changed_file
 
     sensitive_file = out / "sensitive-paths.txt"
-    sensitive_file.write_text(
-        _lines_text(evidence["sensitive_paths"]), encoding="utf-8", newline="\n"
-    )
+    _write_no_symlink(sensitive_file, _lines_text(evidence["sensitive_paths"]))
     paths["sensitive_paths"] = sensitive_file
 
     agents_file = out / "base-AGENTS.md"
-    agents_file.write_text(evidence["base_agents"], encoding="utf-8", newline="\n")
+    _write_no_symlink(agents_file, evidence["base_agents"])
     paths["base_agents"] = agents_file
 
     if standalone_mode:
         policy_file = out / "standalone-policy.json"
-        policy_file.write_bytes(policy_bytes)
+        _write_no_symlink(policy_file, policy_bytes)
         paths["standalone_policy"] = policy_file
 
     if spec_path is not None:
         spec_dest = out / "spec.md"
-        spec_dest.write_text(
-            spec_path.read_text(encoding="utf-8", errors="replace"),
-            encoding="utf-8",
-            newline="\n",
-        )
+        _write_no_symlink(spec_dest, spec_path.read_text(encoding="utf-8", errors="replace"))
         paths["spec"] = spec_dest
 
     if checks_path is not None:
         checks_dest = out / "coordinator-checks.md"
-        checks_dest.write_text(
-            checks_path.read_text(encoding="utf-8", errors="replace"),
-            encoding="utf-8",
-            newline="\n",
-        )
+        _write_no_symlink(checks_dest, checks_path.read_text(encoding="utf-8", errors="replace"))
         paths["checks"] = checks_dest
 
     return paths
@@ -629,7 +651,7 @@ def _run_claude_reviewer(
 
     report_path = out / "report.md"
     report_body = stdout if stdout.strip() else (stderr if stderr.strip() else "(empty reviewer output)\n")
-    report_path.write_text(report_body, encoding="utf-8", newline="\n")
+    _write_no_symlink(report_path, report_body)
 
     ok = (not timed_out) and returncode == 0 and bool(stdout.strip())
     if not ok and error_msg is None:
@@ -725,7 +747,7 @@ def _prepare_scoped_reviewer_inputs(
     }
     manifest_path = task_plan.write_manifest(out, manifest_data)
     brief_path = out / "brief.md"
-    brief_path.write_text(prompt, encoding="utf-8", newline="\n")
+    _write_no_symlink(brief_path, prompt)
     return manifest_path, brief_path
 
 
@@ -770,22 +792,21 @@ def _run_codex_reviewer(
     report_path = out / "report.md"
     codex_report = codex_out / "report.md"
     if codex_report.is_file():
-        shutil.copyfile(codex_report, report_path)
+        _copy_no_symlink(codex_report, report_path)
     else:
-        report_path.write_text(
+        _write_no_symlink(
+            report_path,
             f"(Codex review failed: {run_error or 'missing report.md'})\n",
-            encoding="utf-8",
-            newline="\n",
         )
 
     codex_events = codex_out / "events.jsonl"
     if codex_events.is_file():
-        shutil.copyfile(codex_events, out / "events.jsonl")
+        _copy_no_symlink(codex_events, out / "events.jsonl")
 
     receipt_path = out / "launch.json"
     codex_receipt_file = codex_out / "launch.json"
     if codex_receipt_file.is_file():
-        shutil.copyfile(codex_receipt_file, receipt_path)
+        _copy_no_symlink(codex_receipt_file, receipt_path)
     else:
         task_scope.atomic_json(receipt_path, receipt)
 
@@ -841,22 +862,21 @@ def _run_gemini_reviewer(
     report_path = out / "report.md"
     gemini_report = gemini_out / "report.md"
     if gemini_report.is_file():
-        shutil.copyfile(gemini_report, report_path)
+        _copy_no_symlink(gemini_report, report_path)
     else:
-        report_path.write_text(
+        _write_no_symlink(
+            report_path,
             f"(Gemini review failed: {run_error or 'missing report.md'})\n",
-            encoding="utf-8",
-            newline="\n",
         )
 
     gemini_session = gemini_out / "session.json"
     if gemini_session.is_file():
-        shutil.copyfile(gemini_session, out / "session.json")
+        _copy_no_symlink(gemini_session, out / "session.json")
 
     receipt_path = out / "launch.json"
     gemini_receipt_file = gemini_out / "launch.json"
     if gemini_receipt_file.is_file():
-        shutil.copyfile(gemini_receipt_file, receipt_path)
+        _copy_no_symlink(gemini_receipt_file, receipt_path)
     else:
         task_scope.atomic_json(receipt_path, receipt)
 
@@ -888,12 +908,6 @@ def _parse_verdict_object(obj: dict[str, Any], report_text: str) -> dict[str, An
     raw_sensitive = obj.get("sensitive_files_reviewed", [])
     if "coverage" in obj:
         coverage = obj["coverage"]
-    elif verdict == "pass":
-        coverage = {
-            "complete_diff": True,
-            "acceptance_criteria": True,
-            "test_evidence": True,
-        }
     else:
         coverage = {
             "complete_diff": False,
@@ -933,6 +947,7 @@ def parse_review_verdict(report_text: str) -> dict[str, Any]:
                 return parsed
 
     # 2. Fallback to **Verdict: pass|changes_requested|blocked** header.
+    # Prose headers carry no structured coverage evidence, so coverage fails closed.
     header_match = _HEADER_VERDICT_RE.search(report_text)
     if header_match:
         verdict = header_match.group(1).lower()
@@ -945,9 +960,9 @@ def parse_review_verdict(report_text: str) -> dict[str, Any]:
             "findings": [],
             "sensitive_files_reviewed": [],
             "coverage": {
-                "complete_diff": verdict != "blocked",
-                "acceptance_criteria": verdict != "blocked",
-                "test_evidence": verdict != "blocked",
+                "complete_diff": False,
+                "acceptance_criteria": False,
+                "test_evidence": False,
             },
             "summary": summary,
         }
@@ -1265,7 +1280,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--out",
         type=Path,
         help="Output directory for frozen evidence and review artifacts "
-        "(default: .tmp/agent-reviews/<head_sha>)",
+        "(default: .tmp/agent-reviews/<head_sha> when Git-ignored, else a private external temp directory)",
     )
     parser.add_argument(
         "--qualification",
@@ -1290,6 +1305,40 @@ def build_parser() -> argparse.ArgumentParser:
         help="Emit machine-readable JSON output",
     )
     return parser
+
+
+def _default_review_out(root: Path, head_sha: str, *, dry_run: bool = False) -> Path:
+    """Use .tmp/agent-reviews/<head> when Git-ignored, else a private external temp dir."""
+    resolved_root = root.resolve()
+    rel_target = f".tmp/agent-reviews/{head_sha}"
+    proc = subprocess.run(
+        [task_scope.git_executable(resolved_root), "-C", str(resolved_root), "check-ignore", "-q", "--", rel_target],
+        capture_output=True,
+        check=False,
+    )
+    if proc.returncode == 0:
+        return resolved_root / ".tmp/agent-reviews" / head_sha
+    if proc.returncode != 1:
+        detail = proc.stderr.decode("utf-8", errors="replace").strip()
+        raise ValueError(
+            f"git check-ignore failed (exit {proc.returncode})" + (f": {detail}" if detail else "")
+        )
+    base_tmp = Path(tempfile.gettempdir()).resolve()
+    if base_tmp.is_relative_to(resolved_root):
+        raise ValueError(
+            "System temp directory resolves inside the repository; "
+            "set TMPDIR outside the checkout or pass --out explicitly"
+        )
+    prefix = f"trustship-review-{head_sha[:12]}-"
+    if dry_run:
+        return base_tmp / f"{prefix}preview"
+    raw_allocated = Path(tempfile.mkdtemp(prefix=prefix, dir=str(base_tmp)))
+    if raw_allocated.is_symlink():
+        raise ValueError(f"Refusing unsafe symlinked review output directory: {raw_allocated}")
+    allocated = raw_allocated.resolve()
+    if allocated.is_relative_to(resolved_root):
+        raise ValueError(f"Refusing unsafe review output directory inside repository: {allocated}")
+    return allocated
 
 
 def run_review(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
@@ -1337,7 +1386,10 @@ def run_review(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
         fallback_reason=args.fallback_reason,
         qualification=qualification_path,
     )
-    out = (args.out.resolve() if args.out is not None else root / ".tmp/agent-reviews" / head_sha)
+    if args.out is not None:
+        out = _validate_explicit_out(args.out)
+    else:
+        out = _default_review_out(root, head_sha, dry_run=args.dry_run)
     evidence = collect_diff_evidence(
         root,
         base_sha=base_sha,

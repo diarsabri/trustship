@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -411,6 +412,47 @@ class PluginManifestTests(unittest.TestCase):
         self.assertEqual(data["license"], "MIT")
         self.assertEqual(data["repository"], "https://github.com/diarsabri/trustship")
         self._assert_skills_exist(data["skills"], ".codex-plugin/plugin.json")
+
+    def test_minimal_plugin_hint_uses_global_copy_flag(self):
+        self.assertIn("-g --copy", install.PLUGIN_HINTS["skills"])
+        minimal_agents = install.render_minimal_agents_md().decode("utf-8")
+        self.assertIn("npx skills add diarsabri/trustship -g --copy", minimal_agents)
+
+    def test_minimal_start_readiness_requires_tracked_agents_md_and_shows_runtime(self):
+        from trustship import start
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp).resolve() / "min-repo"
+            repo.mkdir()
+            res = subprocess.run(
+                [sys.executable, "-m", "trustship", "init", "--target", str(repo), "--minimal", "--apply"],
+                capture_output=True,
+                text=True,
+                check=False,
+                env=dict(os.environ, PYTHONPATH=str(SOURCE)),
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            git_cmd = ["git", "-C", str(repo)]
+            subprocess.run([*git_cmd, "init", "-q"], check=True)
+            subprocess.run([*git_cmd, "config", "user.name", "Test"], check=True)
+            subprocess.run([*git_cmd, "config", "user.email", "t@example.invalid"], check=True)
+            # Track workflow.json but leave AGENTS.md untracked: readiness must refuse.
+            subprocess.run([*git_cmd, "add", ".agents/workflow.json", ".gitignore"], check=True)
+            subprocess.run([*git_cmd, "commit", "-qm", "partial"], check=True)
+            _, minimal = start._runtime_info(repo)
+            self.assertTrue(minimal)
+            with unittest.mock.patch.object(start, "_resolve_tool", return_value="/usr/bin/true"):
+                _, _, problems = start.readiness(repo, {"agent": "claude", "model": "claude-opus-5-5"}, minimal=True)
+            self.assertTrue(any("commit the generated workflow files" in p for p in problems), problems)
+
+            # Once AGENTS.md is also committed, minimal readiness has zero problems.
+            subprocess.run([*git_cmd, "add", "AGENTS.md"], check=True)
+            subprocess.run([*git_cmd, "commit", "-qm", "add agents"], check=True)
+            with unittest.mock.patch.object(start, "_resolve_tool", return_value="/usr/bin/true"):
+                _, _, problems_clean = start.readiness(
+                    repo, {"agent": "claude", "model": "claude-opus-5-5"}, minimal=True
+                )
+            self.assertEqual(problems_clean, [])
 
 
 if __name__ == "__main__":
