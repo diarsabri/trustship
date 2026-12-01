@@ -559,6 +559,44 @@ class StandaloneReviewTests(unittest.TestCase):
             root / ".tmp/agent-reviews" / head,
         )
 
+        # git check-ignore failure (e.g. exit 128) must raise ValueError rather than falling back.
+        with patch.object(
+            review.subprocess,
+            "run",
+            return_value=subprocess.CompletedProcess(["git"], 128, stdout=b"", stderr=b"fatal: bad"),
+        ):
+            with self.assertRaisesRegex(ValueError, "git check-ignore failed"):
+                review._default_review_out(root, head, dry_run=True)
+
+        # Symlinked --out and symlinked artifact targets must be refused on POSIX.
+        if os.name == "posix":
+            real_target = self.tmp / "real-out-dir"
+            real_target.mkdir()
+            sym_out = self.tmp / "sym-out-dir"
+            sym_out.symlink_to(real_target)
+            code_sym, _, err_sym = _run_main_in(
+                root, ["--base", base, "--out", str(sym_out), "--dry-run"]
+            )
+            self.assertEqual(code_sym, 1)
+            self.assertIn("symlink", err_sym.lower())
+
+            sym_diff = real_target / "full.diff"
+            sym_diff.symlink_to(root / "hello.py")
+            with self.assertRaisesRegex(ValueError, "symlink"):
+                review.write_frozen_evidence(
+                    real_target,
+                    evidence={
+                        "full_diff": "diff",
+                        "changed_paths": [],
+                        "sensitive_paths": [],
+                        "base_agents": "",
+                    },
+                    standalone_mode=False,
+                    policy_bytes=b"{}",
+                    spec_path=None,
+                    checks_path=None,
+                )
+
         # All six newly added default sensitive.json globs must match.
         expected_sensitive = [
             ".github/workflows/ci.yml",

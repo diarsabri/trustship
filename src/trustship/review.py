@@ -358,6 +358,15 @@ def _lines_text(items: list[str]) -> str:
     return ("\n".join(items) + "\n") if items else ""
 
 
+def _write_no_symlink(path: Path, data: str | bytes) -> None:
+    if path.is_symlink():
+        raise ValueError(f"Refusing to overwrite symlinked artifact: {path}")
+    if isinstance(data, bytes):
+        path.write_bytes(data)
+    else:
+        path.write_text(data, encoding="utf-8", newline="\n")
+
+
 def write_frozen_evidence(
     out: Path,
     *,
@@ -374,28 +383,24 @@ def write_frozen_evidence(
     paths: dict[str, Path] = {}
 
     diff_file = out / "full.diff"
-    diff_file.write_text(evidence["full_diff"], encoding="utf-8", newline="\n")
+    _write_no_symlink(diff_file, evidence["full_diff"])
     paths["diff"] = diff_file
 
     changed_file = out / "changed-paths.txt"
-    changed_file.write_text(
-        _lines_text(evidence["changed_paths"]), encoding="utf-8", newline="\n"
-    )
+    _write_no_symlink(changed_file, _lines_text(evidence["changed_paths"]))
     paths["changed_paths"] = changed_file
 
     sensitive_file = out / "sensitive-paths.txt"
-    sensitive_file.write_text(
-        _lines_text(evidence["sensitive_paths"]), encoding="utf-8", newline="\n"
-    )
+    _write_no_symlink(sensitive_file, _lines_text(evidence["sensitive_paths"]))
     paths["sensitive_paths"] = sensitive_file
 
     agents_file = out / "base-AGENTS.md"
-    agents_file.write_text(evidence["base_agents"], encoding="utf-8", newline="\n")
+    _write_no_symlink(agents_file, evidence["base_agents"])
     paths["base_agents"] = agents_file
 
     if standalone_mode:
         policy_file = out / "standalone-policy.json"
-        policy_file.write_bytes(policy_bytes)
+        _write_no_symlink(policy_file, policy_bytes)
         paths["standalone_policy"] = policy_file
 
     if spec_path is not None:
@@ -1315,9 +1320,12 @@ def _default_review_out(root: Path, head_sha: str, *, dry_run: bool = False) -> 
     prefix = f"trustship-review-{head_sha[:12]}-"
     if dry_run:
         return base_tmp / f"{prefix}preview"
-    allocated = Path(tempfile.mkdtemp(prefix=prefix, dir=str(base_tmp))).resolve()
-    if allocated.is_symlink() or allocated.is_relative_to(resolved_root):
-        raise ValueError(f"Refusing unsafe review output directory: {allocated}")
+    raw_allocated = Path(tempfile.mkdtemp(prefix=prefix, dir=str(base_tmp)))
+    if raw_allocated.is_symlink():
+        raise ValueError(f"Refusing unsafe symlinked review output directory: {raw_allocated}")
+    allocated = raw_allocated.resolve()
+    if allocated.is_relative_to(resolved_root):
+        raise ValueError(f"Refusing unsafe review output directory inside repository: {allocated}")
     return allocated
 
 
@@ -1367,9 +1375,14 @@ def run_review(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
         qualification=qualification_path,
     )
     if args.out is not None:
-        if args.out.is_symlink():
-            raise ValueError(f"Review output path cannot be a symlink: {args.out}")
-        out = args.out.resolve()
+        raw_out = args.out
+        if raw_out.is_symlink():
+            raise ValueError(f"Review output path cannot be a symlink: {raw_out}")
+        # Reject symlinked parent components relative to the current directory or checkout.
+        abs_out = raw_out if raw_out.is_absolute() else (Path.cwd() / raw_out)
+        if abs_out.parent.is_symlink() and not abs_out.parent.resolve().samefile(Path(tempfile.gettempdir()).resolve()):
+            raise ValueError(f"Review output parent path cannot be a symlink: {abs_out.parent}")
+        out = raw_out.resolve()
     else:
         out = _default_review_out(root, head_sha, dry_run=args.dry_run)
     evidence = collect_diff_evidence(

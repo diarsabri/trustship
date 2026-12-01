@@ -766,7 +766,7 @@ class DecisionBriefCliTests(unittest.TestCase):
 
         # --fail-unless-ready exits 1 on revise
         code_fail_revise, _, _ = _run_cli(
-            ["--review", str(revise_review), "--fail-unless-ready"]
+            ["--review", str(revise_review), "--gate-status", "passed", "--fail-unless-ready"]
         )
         self.assertEqual(code_fail_revise, 1)
 
