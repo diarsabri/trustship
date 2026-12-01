@@ -521,13 +521,34 @@ def run_sandbox_worker(
     if not _FULL_SHA_RE.fullmatch(base_sha):
         raise ValueError("Checkout HEAD is not a valid commit SHA")
     if policy_base is not None:
-        policy_base_sha = _git_text(
-            resolved_root, "rev-parse", "--verify", f"{policy_base}^{{commit}}"
-        ).strip()
+        cleaned_base = policy_base.strip() if isinstance(policy_base, str) else ""
+        if not cleaned_base or cleaned_base.startswith("-"):
+            raise ValueError(f"Invalid --base ref: {policy_base!r}")
+        try:
+            policy_base_sha = _git_text(
+                resolved_root,
+                "rev-parse",
+                "--verify",
+                "--end-of-options",
+                f"{cleaned_base}^{{commit}}",
+            ).strip()
+        except subprocess.CalledProcessError as exc:
+            raise ValueError(
+                f"--base ref did not resolve to a valid commit SHA: {policy_base!r}"
+            ) from exc
         if not _FULL_SHA_RE.fullmatch(policy_base_sha):
             raise ValueError(f"--base ref did not resolve to a valid commit SHA: {policy_base!r}")
+        loaded_policy = policy.try_base_config(resolved_root, policy_base_sha)
+        if loaded_policy is None:
+            raise ValueError(
+                f"Explicit --base {policy_base!r} ({policy_base_sha}) does not contain a readable "
+                f"{task_scope.CONFIG}"
+            )
+        _, base_cfg = loaded_policy
+        sensitive_patterns = policy.sensitive_patterns(base_cfg)
     else:
         policy_base_sha = base_sha
+        sensitive_patterns = _trusted_sensitive_patterns(resolved_root, policy_base_sha)
     baseline_clean = is_clean_baseline(resolved_root)
 
     out_dir = (
@@ -580,6 +601,7 @@ def run_sandbox_worker(
             "model": model,
             "spec": spec,
             "base_sha": base_sha,
+            "policy_base_sha": policy_base_sha,
             "baseline_clean": baseline_clean,
             "out": str(out_dir),
             "argv": argv,
@@ -654,7 +676,6 @@ def run_sandbox_worker(
     )
 
     protected_controls = [p for p in changed_paths if is_protected_control(p)]
-    sensitive_patterns = _trusted_sensitive_patterns(resolved_root, policy_base_sha)
     detected_sensitive = policy.sensitive_paths(changed_paths, sensitive_patterns)
     unapproved_sensitive = [p for p in detected_sensitive if p not in approved_sensitive]
 
@@ -684,6 +705,7 @@ def run_sandbox_worker(
         "model": model,
         "spec": spec,
         "base_sha": base_sha,
+        "policy_base_sha": policy_base_sha,
         "head_sha": head_sha,
         "diff_stat": diff_stat,
         "changed_paths": changed_paths,

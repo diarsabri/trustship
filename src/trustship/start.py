@@ -133,7 +133,7 @@ def readiness(
             result = git(root, "rev-parse", "--verify", "HEAD")
             head = result.stdout.strip() if result.returncode == 0 else None
             required_tracked = (
-                (task_scope.CONFIG,)
+                (task_scope.CONFIG, "AGENTS.md")
                 if minimal
                 else (".agents/workflow.py", task_scope.CONFIG)
             )
@@ -198,18 +198,23 @@ def _parse_json_object(raw: str) -> dict | None:
 def start(args: argparse.Namespace) -> int:
     root = task_scope.project_folder()
     project, coordinator = configuration(root)
+    runtime_version, minimal = _runtime_info(root)
+    cli_hint = (
+        f"uvx trustship@{runtime_version}" if (minimal and runtime_version) else (
+            "uvx trustship" if minimal else LAUNCHER
+        )
+    )
     task = args.task
     if not task and not args.wait_for_task:
         if not sys.stdin.isatty():
             raise ValueError(
-                f'Describe the task: {LAUNCHER} start "Your task". '
+                f'Describe the task: {cli_hint} start "Your task". '
                 f'To open a first coordinator and supply the task in Orca, run '
-                f'{LAUNCHER} start --wait-for-task.'
+                f'{cli_hint} start --wait-for-task.'
             )
         task = ask("What would you like to build or change?")
     if not args.wait_for_task and not task.strip():
         raise ValueError("Describe a non-empty task.")
-    _, minimal = _runtime_info(root)
     head, repo_path, problems = readiness(root, coordinator, minimal=minimal)
     if args.wait_for_task:
         workspace = "first-task"

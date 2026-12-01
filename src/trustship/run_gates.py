@@ -563,6 +563,23 @@ def main() -> int:
                 'Provide at least one check or --self-test (pass --cmd "<command>", '
                 "positional commands, or configure project.checks in .agents/workflow.json)"
             )
+        raw_status = git(root, "status", "--porcelain", "--untracked-files=normal")
+        dirty_status = (
+            raw_status.decode("utf-8", errors="replace")
+            if isinstance(raw_status, bytes)
+            else str(raw_status)
+        ).strip()
+        if dirty_status:
+            if args.clean:
+                raise ValueError(
+                    "Working tree has uncommitted changes; commit or clean them before running "
+                    "gate with --clean"
+                )
+            print(
+                f"gate-sandbox: warning: working tree has uncommitted changes; "
+                f"snapshot includes working-tree bytes, not strictly --ref {ref}",
+                file=sys.stderr,
+            )
         tag = image_tag(config, files)
         if subprocess.run(
             [DOCKER, "image", "inspect", tag],
@@ -590,23 +607,6 @@ def main() -> int:
                     check=True,
                     timeout=900,
                 )
-        raw_status = git(root, "status", "--porcelain", "--untracked-files=normal")
-        dirty_status = (
-            raw_status.decode("utf-8", errors="replace")
-            if isinstance(raw_status, bytes)
-            else str(raw_status)
-        ).strip()
-        if dirty_status:
-            if args.clean:
-                raise ValueError(
-                    "Working tree has uncommitted changes; commit or clean them before running "
-                    "gate with --clean"
-                )
-            print(
-                f"gate-sandbox: warning: working tree has uncommitted changes; "
-                f"snapshot includes working-tree bytes, not strictly --ref {ref}",
-                file=sys.stderr,
-            )
         snapshot = checkout_archive(root)
         if args.self_test:
             tests = [

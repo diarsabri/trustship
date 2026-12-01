@@ -723,6 +723,52 @@ class GateRunnerTests(unittest.TestCase):
             self.assertIn("Gate exited 2: false", stderr.getvalue())
             self.assertEqual(len(cleanup_calls), 1)
 
+            # --clean refuses a dirty tree BEFORE invoking Docker image inspect/build.
+            docker_calls: list[list[str]] = []
+
+            def fail_if_docker_called(argv, **kwargs):
+                docker_calls.append(list(argv))
+                return subprocess.CompletedProcess(argv, 0)
+
+            stderr_clean = io.StringIO()
+            with (
+                patch.object(sys, "argv", ["run_gates", "--ref", "HEAD", "--clean", "true"]),
+                patch.object(runner.task_scope, "WINDOWS", False),
+                patch.object(runner.task_scope, "git_executable", return_value="/usr/bin/git"),
+                patch.object(runner.subprocess, "check_output", return_value=str(root) + "\n"),
+                patch.object(runner.shutil, "which", return_value="/usr/bin/docker"),
+                patch.object(runner, "ensure_local_docker"),
+                patch.object(runner, "trusted_config", return_value=(config, files)),
+                patch.object(runner, "git", return_value=b" M dirty.py\n"),
+                patch.object(runner.subprocess, "run", side_effect=fail_if_docker_called),
+                contextlib.redirect_stdout(io.StringIO()),
+                contextlib.redirect_stderr(stderr_clean),
+            ):
+                with self.assertRaises(SystemExit) as ctx_clean:
+                    runner.main()
+            self.assertEqual(ctx_clean.exception.code, 1)
+            self.assertIn("--clean", stderr_clean.getvalue())
+            self.assertEqual(docker_calls, [])
+
+            # Without --clean, a dirty tree emits a clear warning to stderr.
+            stderr_warn = io.StringIO()
+            with (
+                patch.object(sys, "argv", ["run_gates", "--ref", "HEAD", "true"]),
+                patch.object(runner.task_scope, "WINDOWS", False),
+                patch.object(runner.task_scope, "git_executable", return_value="/usr/bin/git"),
+                patch.object(runner.subprocess, "check_output", return_value=str(root) + "\n"),
+                patch.object(runner.shutil, "which", return_value="/usr/bin/docker"),
+                patch.object(runner, "ensure_local_docker"),
+                patch.object(runner, "trusted_config", return_value=(config, files)),
+                patch.object(runner, "git", return_value=b" M dirty.py\n"),
+                patch.object(runner, "checkout_archive", return_value=b"snap"),
+                patch.object(runner.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)),
+                contextlib.redirect_stdout(io.StringIO()),
+                contextlib.redirect_stderr(stderr_warn),
+            ):
+                self.assertEqual(runner.main(), 0)
+            self.assertIn("working tree has uncommitted changes", stderr_warn.getvalue())
+
     def _init_git_repo(self, committed_files: dict[str, str | bytes]) -> tuple[Path, str]:
         """Create a real temporary Git repository with one commit and zero remote/config."""
         tempdir = tempfile.TemporaryDirectory()
