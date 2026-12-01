@@ -20,10 +20,10 @@ handling, the installed file set and optional groups, the runtime tests run agai
 a freshly scaffolded project, gate configuration/snapshot restrictions,
 and synthetic Claude/Codex history reading. No provider calls are made by the suite.
 
-The local Docker check builds the image and reads configured commands from a trusted committed `--ref`, while streaming the current working-tree files into the container (verify a clean checkout at `--ref` before attributing a pass to that commit):
+The local Docker check builds the image and reads configured commands from a trusted committed `--ref`, while streaming a filtered working-tree snapshot into the container (pass `--clean`—which captures the snapshot before Docker build—and verify `HEAD` matches `--ref` before attributing a pass to that commit):
 
 ```sh
-python3 .agents/workflow.py gate --ref FULL_REVIEWED_SHA \
+python3 .agents/workflow.py gate --ref FULL_REVIEWED_SHA --clean \
   --self-test 'python3 -m unittest discover -s tests -q'
 ```
 

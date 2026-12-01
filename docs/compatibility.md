@@ -29,7 +29,7 @@ The originating CLI interfaces were inspected against **`codex-cli 0.166.0`** an
 ### Windows caveats
 - **Prefer native `claude.exe`:** `scope prepare` pins and hashes the resolved `claude` executable and rejects `.cmd`/`.bat` shims because `cmd.exe` re-parses arguments.
 - **No batch Orca launchers:** `workflow.py` and the broker refuse `.cmd`/`.bat` Orca launchers because `cmd.exe` re-parses arguments containing worker-written text.
-- **Executable bits:** Windows file modes do not store POSIX `+x` bits. `init --apply` outputs an `executables` JSON list and a generic `git add --chmod=+x -- <paths>` template—substitute the listed paths (such as `.agents/workflow.py`, and `.githooks/pre-push` if enabled).
+- **Executable bits:** Windows file modes do not store POSIX `+x` bits. `init --apply` outputs an `executable` JSON list and a generic `git add --chmod=+x -- <paths>` template—substitute the listed paths (such as `.agents/workflow.py`, and `.githooks/pre-push` if enabled).
 - **Python command:** Use `python` or `py -3` instead of `python3` (which often resolves to the Microsoft Store placeholder on Windows).
 
 ### Codex review qualification
