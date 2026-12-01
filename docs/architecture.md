@@ -28,7 +28,7 @@ The runtime lives in the zero-dependency Python 3.11+ package `trustship` (`src/
 - Each adopting project pins one version in `.agents/workflow.json` (`runtime.version`).
 - `.agents/workflow.py` dispatches to `.agents/runtime/` when vendored, or runs `uvx trustship@<version>` otherwise.
 - Every command except `init`, `migrate`, and `review-gate` refuses to run if its runtime version differs from the project pin.
-- `review-gate` (when invoked as the separate CLI on adopted repos) checks itself against the runtime pin at the reviewed `--base` commit, so a branch editing `.agents/workflow.json` or `.agents/workflow.py` gains no authority until reviewed and merged. Standalone `review` runs in-process `review_gate` evidence checks (synthesizing policy on plain repos) rather than the full base-pinned CLI check.
+- `review-gate` (when invoked directly via the base-pinned `uvx trustship@<base-pin>` or an extracted base runtime—never a candidate branch's `.agents/workflow.py`) checks itself against the runtime pin at the reviewed `--base` commit, so a branch editing `.agents/workflow.json` or `.agents/workflow.py` gains no authority until reviewed and merged. Standalone `review` runs in-process `review_gate` evidence checks (synthesizing policy on plain repos) rather than the full base-pinned CLI check.
 
 ### The three Git revisions
 
