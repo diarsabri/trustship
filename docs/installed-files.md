@@ -161,12 +161,12 @@ In full adoption, run commands through `python3 .agents/workflow.py <command>` (
 | Command | Purpose |
 | --- | --- |
 | `status` | Show project name, pinned `Runtime: trustship <version>` (with `(minimal)` when applicable), coordinator, prerequisite problems, revision/policy presence, and configured checks (exits 1 if launch prerequisites are missing). |
-| `doctor` | Inspect the running Python interpreter (`python_supported`), host binaries (`git`, `orca`, `claude`, `codex`, `docker`), and contract health (exits 0 when Python, Git, and contract are valid, even if Docker/Orca/provider CLIs are absent). |
+| `doctor` | Inspect the running Python interpreter (`python_supported`), host binaries (`git`, `orca`, `claude`, `codex`, `gemini`, `agy`, `docker`), and contract health (exits 0 when Python, Git, and contract are valid, even if Docker/Orca/provider CLIs are absent). |
 | `check` | Verify `.agents/workflow.json`, exact model IDs, role rules, and thin skill/adapter parity (supports full and `--minimal` modes). |
 | `start [TASK]` | Open a fresh Orca worktree from the current committed checkout and hand off a new coordinator (`--dry-run`, `--wait-for-task`; supports full and `--minimal` layouts). |
 | `plan` | Build a task manifest and brief from an approved spec (`--role implementer` with `--confinement sandbox\|file-broker`, or `--role reviewer --base <sha>` with optional `--coordinator-checks`; requires full adoption). |
 | `scope` | Manage opt-in file-only scoped Claude bundles (`prepare`, `probe`, `launch`, `serve`, `validate`, `status`, `revoke`). |
-| `sandbox-worker` | Run a native Claude or Codex worker directly from an approved spec (`--confinement worktree-sandbox` default: prepared checkout + env scrubbing + pre-launch spec/policy freezing via optional `--base` + post-run path audit; `docker-sandbox`: operator-built image with `--network=none`). |
+| `sandbox-worker` | Run a native Claude, Codex, Gemini CLI, or Antigravity worker directly from an approved spec (`--confinement worktree-sandbox` default: prepared checkout + env scrubbing + pre-launch spec/policy freezing via optional `--base` + post-run path audit; `docker-sandbox`: operator-built image with `--network=none`). |
 | `resume-dispatch` | Wait for local macOS Claude folder-trust acceptance in an Orca terminal and dispatch the prepared brief once. |
 | `gate` | Build a trusted Docker image from a reviewed ref (or `--preset stdlib\|python-deps\|node`) and run checks (`--cmd` or configured checks) against filtered working-tree files in an offline container (warns on dirty trees; pass `--clean` to refuse uncommitted/untracked changes before Docker build); works standalone without `.agents/`. |
 | `native-check` | Run reviewed Apple/Xcode simulator or macOS host tests (`xcodebuild test`) on a macOS coordinator host and emit structured evidence JSON. |
