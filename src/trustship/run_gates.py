@@ -580,6 +580,20 @@ def main() -> int:
                 f"snapshot includes working-tree bytes, not strictly --ref {ref}",
                 file=sys.stderr,
             )
+        # Capture the snapshot immediately after the cleanliness check (before Docker build)
+        # so edits during a slow image build cannot silently enter a clean gate run.
+        snapshot = checkout_archive(root)
+        if args.clean:
+            post_raw = git(root, "status", "--porcelain", "--untracked-files=normal")
+            post_dirty = (
+                post_raw.decode("utf-8", errors="replace")
+                if isinstance(post_raw, bytes)
+                else str(post_raw)
+            ).strip()
+            if post_dirty:
+                raise ValueError(
+                    "Working tree changed while capturing snapshot under --clean"
+                )
         tag = image_tag(config, files)
         if subprocess.run(
             [DOCKER, "image", "inspect", tag],
@@ -607,7 +621,6 @@ def main() -> int:
                     check=True,
                     timeout=900,
                 )
-        snapshot = checkout_archive(root)
         if args.self_test:
             tests = [
                 "python -c 'import sys; assert sys.flags.safe_path; print(\"safe import path: PASS\")'",
