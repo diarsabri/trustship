@@ -493,14 +493,20 @@ class SandboxWorkerTests(unittest.TestCase):
         wf_data["sensitive_patterns"] = ["custom/*.cfg"]
         wf_path.write_text(json.dumps(wf_data, indent=2) + "\n", encoding="utf-8")
         subprocess.run(["git", "-C", str(self.root), "add", ".agents/workflow.json"], check=True)
-        subprocess.run(["git", "-C", str(self.root), "commit", "-qm", "add custom pattern"], check=True)
+        subprocess.run(
+            ["git", "-C", str(self.root), "-c", "user.name=Test", "-c", "user.email=t@example.invalid", "commit", "-qm", "add custom pattern"],
+            check=True,
+        )
         base_with_pattern = subprocess.check_output(
             ["git", "-C", str(self.root), "rev-parse", "HEAD"], text=True
         ).strip()
         wf_data["sensitive_patterns"] = []
         wf_path.write_text(json.dumps(wf_data, indent=2) + "\n", encoding="utf-8")
         subprocess.run(["git", "-C", str(self.root), "add", ".agents/workflow.json"], check=True)
-        subprocess.run(["git", "-C", str(self.root), "commit", "-qm", "weaken pattern on branch"], check=True)
+        subprocess.run(
+            ["git", "-C", str(self.root), "-c", "user.name=Test", "-c", "user.email=t@example.invalid", "commit", "-qm", "weaken pattern on branch"],
+            check=True,
+        )
         self.assertNotEqual(base_with_custom, base_with_pattern)
 
         def touch_custom_cfg(argv, **kwargs):
