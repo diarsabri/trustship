@@ -268,7 +268,7 @@ def is_protected_control(path: str) -> bool:
     return task_scope.is_workflow_control(parts)
 
 
-def _approved_sensitive_from_spec(spec_path: Path) -> set[str]:
+def _approved_sensitive_from_spec(spec_path: Path, spec_text: str) -> set[str]:
     """Extract explicitly authorized sensitive paths from agent-task or ## Sensitive files."""
     approved: set[str] = set()
     try:
@@ -280,13 +280,32 @@ def _approved_sensitive_from_spec(spec_path: Path) -> set[str]:
                     approved.add(item)
     except ValueError:
         pass
-    text = spec_path.read_text(encoding="utf-8")
-    for line in task_plan.sensitive_section(text):
+    for line in task_plan.sensitive_section(spec_text):
         for match in re.finditer(r"`([^`]+)`\W+\w+\W+\w+", line):
             candidate = match.group(1).strip()
             if candidate:
                 approved.add(candidate)
     return approved
+
+
+def _read_committed_spec(root: Path, base_sha: str, spec_rel: str) -> tuple[Path, str]:
+    """Verify spec_rel is a regular committed blob at base_sha (no symlinks) and return its text."""
+    spec_path = root / spec_rel
+    cur = root
+    for part in Path(spec_rel).parts:
+        cur = cur / part
+        if cur.is_symlink():
+            raise ValueError(f"Spec path must not be or traverse a symlink: {spec_rel}")
+    if not spec_path.is_file():
+        raise ValueError(f"Spec file does not exist: {spec_rel}")
+    ls_out = _git_text(root, "ls-tree", base_sha, "--", spec_rel).strip()
+    mode = ls_out.split(" ", 1)[0] if ls_out else ""
+    if mode not in ("100644", "100755"):
+        raise ValueError(f"Spec must be a regular committed file at HEAD (not a symlink): {spec_rel}")
+    committed_bytes = task_scope.git_bytes(root, "show", f"{base_sha}:{spec_rel}")
+    if spec_path.read_bytes() != committed_bytes:
+        raise ValueError(f"Spec working-tree contents differ from committed blob at HEAD: {spec_rel}")
+    return spec_path, committed_bytes.decode("utf-8")
 
 
 def build_agent_argv(
@@ -457,24 +476,25 @@ def _collect_changes(root: Path, base_sha: str) -> tuple[str, list[str], str]:
     head_sha = _git_text(root, "rev-parse", "HEAD").strip()
     changed: list[str] = []
 
-    def _add_lines(raw: str) -> None:
-        for line in raw.splitlines():
-            normalized = line.strip().replace("\\", "/")
+    def _add_nul_paths(raw: bytes) -> list[str]:
+        added: list[str] = []
+        for entry in raw.decode("utf-8", errors="replace").split("\0"):
+            normalized = entry.replace("\\", "/")
             if normalized:
+                added.append(normalized)
                 changed.append(normalized)
+        return added
 
     if head_sha != base_sha:
-        _add_lines(_git_text(root, "diff", "--name-only", "--no-renames", base_sha, head_sha))
+        _add_nul_paths(
+            task_scope.git_bytes(root, "diff", "--name-only", "-z", "--no-renames", base_sha, head_sha)
+        )
     # Tracked staged + unstaged modifications/deletions relative to HEAD.
-    _add_lines(_git_text(root, "diff", "--name-only", "--no-renames", "HEAD"))
+    _add_nul_paths(task_scope.git_bytes(root, "diff", "--name-only", "-z", "--no-renames", "HEAD"))
     # Untracked non-ignored files created by the worker.
-    untracked_raw = _git_text(root, "ls-files", "--others", "--exclude-standard")
-    untracked: list[str] = []
-    for line in untracked_raw.splitlines():
-        normalized = line.strip().replace("\\", "/")
-        if normalized:
-            untracked.append(normalized)
-            changed.append(normalized)
+    untracked = _add_nul_paths(
+        task_scope.git_bytes(root, "ls-files", "--others", "--exclude-standard", "-z")
+    )
 
     unique_changed = sorted(set(changed))
     diff_stat = _git_text(root, "diff", "--stat", "--no-renames", base_sha).rstrip()
@@ -512,11 +532,12 @@ def run_sandbox_worker(
 ) -> dict[str, Any]:
     """Preview (--dry-run) or execute a sandboxed native coding worker and write worker-receipt.json."""
     resolved_root = root.resolve()
-    task_scope.relative(spec)
-    spec_path = resolved_root / spec
-    if not spec_path.is_file():
-        raise ValueError(f"Spec file does not exist: {spec}")
-    task_plan.require_approved(resolved_root, spec)
+    spec_rel = task_scope.relative(spec)
+    base_sha = _git_text(resolved_root, "rev-parse", "HEAD").strip()
+    if not _FULL_SHA_RE.fullmatch(base_sha):
+        raise ValueError("Checkout HEAD is not a valid commit SHA")
+    spec_path, spec_text = _read_committed_spec(resolved_root, base_sha, spec_rel)
+    task_plan.require_approved(resolved_root, spec_rel)
 
     adapter = validate_agent_and_model(agent, model)
     if confinement not in CONFINEMENTS:
@@ -527,15 +548,11 @@ def run_sandbox_worker(
         raise ValueError("--timeout must be a positive integer number of seconds")
 
     intent = task_plan.parse_intent_spec(spec_path)
-    # Snapshot approved sensitive paths from the spec BEFORE the worker executes
+    # Snapshot approved sensitive paths from the committed spec BEFORE the worker executes
     # so a worker cannot self-approve sensitive paths by editing the spec file.
-    approved_sensitive = _approved_sensitive_from_spec(spec_path)
+    approved_sensitive = _approved_sensitive_from_spec(spec_path, spec_text)
     keep_tuple = parse_keep_env(keep_env)
     clean_env, scrubbed_env_keys = scrub_environment(source_env, keep_tuple)
-
-    base_sha = _git_text(resolved_root, "rev-parse", "HEAD").strip()
-    if not _FULL_SHA_RE.fullmatch(base_sha):
-        raise ValueError("Checkout HEAD is not a valid commit SHA")
     if policy_base is not None:
         cleaned_base = policy_base.strip() if isinstance(policy_base, str) else ""
         if not cleaned_base or cleaned_base.startswith("-"):
@@ -639,7 +656,6 @@ def run_sandbox_worker(
     # Refuse dirty checkouts before launching the worker.
     require_clean_baseline(resolved_root)
 
-    spec_text = spec_path.read_text(encoding="utf-8")
     prompt = build_worker_prompt(
         spec=spec,
         intent=intent,

@@ -42,7 +42,7 @@ instead; each target still gets a deliberate adoption.
 Node/npm is optional with the temporary-checkout path. Git, uv and Python 3.11+ are
 needed for the helper; the agent can arrange missing prerequisites. Claude Code or
 Codex can coordinate (with Gemini CLI and opt-in Antigravity as planners); native
-`sandbox-worker` implementation supports Claude or Codex while opt-in `file-broker`
+`sandbox-worker` implementation supports Claude, Codex, or Gemini CLI while opt-in `file-broker`
 implementation requires Claude Code; independent review supports Claude, Codex
 (opt-in, macOS/Linux), and Gemini CLI (opt-in, cross-platform); and OpenCode can
 perform installation without becoming a qualified confined worker. `--coordinator`

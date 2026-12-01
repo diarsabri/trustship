@@ -16,7 +16,7 @@ finish discovery with the coordinator before treating it as bounded implementati
    For opt-in `file-broker` dispatch, select an enabled `roles.implementer` profile
    (Claude only; never silently substitute a disabled broker profile) and include the
    optional `agent-task` file-list block. For native `sandbox-worker`, pass `--agent`
-   (`claude` or `codex`) and an exact `--model` directly—`sandbox-worker` does not
+   (`claude`, `codex`, or `gemini`) and an exact `--model` directly—`sandbox-worker` does not
    consult `roles.implementer` enablement (which governs broker confinement).
 2. Ask the user to approve the draft. Existing authorization governs routine work
    inside scope; a cold implementation dispatch still requires the spec itself to
@@ -26,7 +26,7 @@ finish discovery with the coordinator before treating it as bounded implementati
      from the spec (no `plan` manifest or Orca attachment required) in a prepared clean
      checkout, strips selected credential environment variables (retaining `HOME`),
      freezes approved sensitive paths and `--base` sensitive-pattern policy before launch,
-     lets Claude or Codex iterate with local tests/linters under the native client
+     lets Claude, Codex, or Gemini CLI iterate with local tests/linters under the native client
      permission boundary, audits changed paths after execution, and writes a receipt
      under `.tmp/sandbox-workers/<starting-sha>-<agent>/`:
      `uvx trustship@0.1.1 sandbox-worker --spec specs/TASK.md --base main --agent codex --model gpt-6.2-sol --dry-run`

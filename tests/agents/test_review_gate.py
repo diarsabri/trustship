@@ -341,6 +341,7 @@ class ReviewGateTests(unittest.TestCase):
                 *GATE,
                 "--policy",
                 str(policy),
+                "--offline-policy",
                 "--record",
                 str(record_path),
                 "--head",
@@ -354,6 +355,13 @@ class ReviewGateTests(unittest.TestCase):
                 "--sensitive-paths",
                 str(sensitive),
             ]
+            # Without --offline-policy, missing base policy fails closed.
+            no_offline = [arg for arg in argv if arg != "--offline-policy"]
+            blocked_no_offline = subprocess.run(
+                no_offline, capture_output=True, text=True, check=False, env=GATE_ENV, cwd=directory
+            )
+            self.assertNotEqual(blocked_no_offline.returncode, 0)
+            self.assertIn("--offline-policy", blocked_no_offline.stderr)
             result = subprocess.run(argv, capture_output=True, text=True, check=False, env=GATE_ENV, cwd=directory)
             self.assertEqual(result.returncode, 0, result.stderr)
             # Without --policy the gate reads workflow.json as committed at --base.
@@ -368,11 +376,30 @@ class ReviewGateTests(unittest.TestCase):
                 check=True,
             )
             base = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
+            (repo / "src.txt").write_text("ok\n", encoding="utf-8")
+            subprocess.run([*git, "add", "src.txt"], check=True)
+            subprocess.run(
+                [*git, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "h"],
+                check=True,
+            )
+            head = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
             (repo / ".agents/workflow.json").write_text("{}")  # the working tree is ignored
+            # Missing --head commit fails closed when corroborating sensitive paths in normal mode.
             record["base_sha"] = base
+            bad_head_record = directory / "bad_head.json"
+            bad_head_record.write_text(json.dumps(record))
+            missing_head_argv = [*GATE, "--record", str(bad_head_record), "--head", "a" * 40, "--base", base]
+            missing_head_argv += argv[argv.index("--launch-receipt") :]
+            missing_head_res = subprocess.run(
+                missing_head_argv, capture_output=True, text=True, cwd=repo, check=False, env=GATE_ENV
+            )
+            self.assertNotEqual(missing_head_res.returncode, 0)
+            self.assertIn("cannot corroborate sensitive paths", missing_head_res.stderr)
+            # Real base and head commits pass.
+            record["head_sha"] = head
             based = directory / "based.json"
             based.write_text(json.dumps(record))
-            from_base = [*GATE, "--record", str(based), "--head", "a" * 40, "--base", base]
+            from_base = [*GATE, "--record", str(based), "--head", head, "--base", base]
             from_base += argv[argv.index("--launch-receipt") :]
             result = subprocess.run(
                 from_base, capture_output=True, text=True, cwd=repo, check=False, env=GATE_ENV
@@ -472,7 +499,16 @@ class ReviewGateTests(unittest.TestCase):
 
             def run(rec):
                 path.write_text(json.dumps(rec))
-                argv = [*GATE, "--policy", str(policy), "--record", str(path), "--head", "a" * 40]
+                argv = [
+                    *GATE,
+                    "--policy",
+                    str(policy),
+                    "--offline-policy",
+                    "--record",
+                    str(path),
+                    "--head",
+                    "a" * 40,
+                ]
                 argv += ["--base", "b" * 40, "--launch-receipt", str(receipt)]
                 argv += ["--review-report", str(report), "--sensitive-paths", str(sensitive)]
                 return subprocess.run(argv, capture_output=True, text=True, check=False, env=GATE_ENV, cwd=directory)
@@ -918,6 +954,7 @@ class ReviewGateTests(unittest.TestCase):
                     *GATE,
                     "--policy",
                     str(policy),
+                    "--offline-policy",
                     "--record",
                     str(record_path),
                     "--head",

@@ -1011,6 +1011,7 @@ print(json.dumps({{
                 "review-gate",
                 "--policy",
                 str(pol_path),
+                "--offline-policy",
                 "--record",
                 str(rec_path),
                 "--head",
