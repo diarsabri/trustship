@@ -32,7 +32,7 @@ If Node/npm is available, this installs the setup skill into the current project
 npx skills add diarsabri/trustship --skill setup-trustship --copy
 ```
 
-Select your agent, then ask it to set up the workflow including Orca if missing.
+Select your agent, then ask it to set up TrustShip (and optionally install Orca if you want multi-worktree orchestration).
 If the session was already open, it can read the installed `SKILL.md` directly.
 The Skills CLI installs instructions/helpers, not the whole application workflow;
 the agent completes adoption next. Use `--copy` for regular files compatible with

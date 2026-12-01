@@ -35,9 +35,10 @@ often a Store placeholder), prefer `winget` for missing Python, Orca and Docker
 Desktop, and make sure Orca's native `orca.exe` is on PATH; batch launchers are
 refused because `cmd.exe` re-parses their arguments.
 
-Inspect the bootstrap plan, then apply it when dependency installation/startup is
-within the user's request. A request to inspect or explain setup alone does not
-authorize installation.
+When Orca multi-worktree orchestration is requested, inspect the bootstrap plan and
+apply it when dependency installation/startup is within the user's request (skip Orca
+bootstrap if the user only wants standalone `gate`/`review`/`sandbox-worker`). A request
+to inspect or explain setup alone does not authorize installation.
 
 ```sh
 python3 "<skill-dir>/scripts/adopt.py" bootstrap
