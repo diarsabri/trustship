@@ -4,13 +4,12 @@ This kit is built for a **trusted local coordinator** operating a reviewed repos
 
 ---
 
-## 1. Approved spec, sandboxed workers & fixed backstop
+## 1. Approved spec, workers & fixed backstop
 
-Every delegated change starts from a user-approved, committed spec under `specs/`:
-- **Intent & Invariant specs (`sandbox-worker`, default):** Define the objective, acceptance criteria, invariants, and verification commands. `sandbox-worker` runs Claude or Codex in an isolated worktree or Docker sandbox with host credentials stripped from the environment (blocking `.env*`, AWS/SSH/cloud keys, and provider tokens outside the worker's own CLI auth), letting the worker iterate against local tests before base-trusted `gate` and fresh review.
-- **File-only scope (`--confinement file-broker`, opt-in):** When exact file confinement is required, the spec declares explicit `read`/`write` paths and the Claude MCP broker serves only those paths.
-- **Fixed backstop:** Credentials (`.env*`, `.aws/`, `.ssh/`, `*.pem`, `*.key`), workflow controls (`.agents/`, `.claude/`, `.opencode/`, `AGENTS.md`, `CLAUDE.md`), ignored paths, and root-level Python modules that could shadow test tools are always blocked from file-broker writes and flagged during review.
-- **Sensitive files:** Build, CI, gate, and deployment definitions are declared in the spec with a reason, tagged in the manifest, and explicitly audited in the complete diff during review.
+Direct coordinator work does not require a committed spec. Every **delegated** change starts from a user-approved, committed spec under `specs/`:
+- **Sandboxed native worker (`sandbox-worker`, default):** Uses an Intent & Invariant spec (objective, acceptance criteria, invariants, and verification commands). In default `worktree-sandbox` mode, `sandbox-worker` launches Claude (`acceptEdits`) or Codex (`workspace-write`) in a prepared clean checkout, strips selected credential environment variables (while **retaining `HOME`**; `--keep-env` can re-expose variables), lets the worker run local tests, and **audits changed paths after execution**. It does **not** create an isolated worktree or enforce hard kernel denial of credential files, network access, or out-of-scope reads. In `docker-sandbox` mode, it expects an operator-built provider image (default `orca-sandbox-worker:latest`), bind-mounts the checkout read/write, and forces `--network=none` (ordinary hosted CLIs cannot reach remote model APIs under `--network=none`).
+- **File-only scope (`plan --confinement file-broker`, opt-in):** Reserve this mode when hard path-access enforcement is required—the spec declares explicit `read`/`write` paths and the Claude MCP broker serves only those paths with no shell, network, or commits.
+- **Broker-prohibited paths vs. review-sensitive globs (separate sets):** The file broker always blocks writes to credentials (`.env*`, `.aws/`, `.ssh/`, `*.pem`, `*.key`), workflow controls (`.agents/`, `.claude/`, `.opencode/`, `AGENTS.md`, `CLAUDE.md`), ignored paths, and root-level Python modules. Separately, review-sensitive flagging uses POSIX glob matching from `sensitive.json` plus project `sensitive_patterns` in `.agents/workflow.json`. The default `sensitive.json` now includes `.github/workflows/*` and common workflow controls (`.agents/*`, `.claude/*`, `.opencode/*`, `agents.md`, `claude.md`), though it still does not cover every broker-prohibited path (and a base-pinned validator uses the defaults from its own pinned runtime)—add project-specific globs to `sensitive_patterns` whenever explicit reviewer coverage is required.
 
 ---
 
@@ -33,8 +32,8 @@ The Claude worker adapter strips normal tools and exposes only the frozen MCP fi
 ## 3. Codex & Gemini CLI review isolation
 
 Independent non-Claude reviewers copy permitted inputs into a separate frozen review folder and run under isolated read-only settings:
-- **Codex (`codex-review`, macOS/Linux):** Checks its saved local qualification receipt against the installed binary, profile, and adapter before launching. Qualification probes sample key denials and do **not** prove complete native-client isolation. Keep Codex implementation disabled until separately qualified.
-- **Gemini CLI (`gemini-review`, macOS/Linux/Windows):** Qualifies and launches Gemini CLI with isolated read-only tool settings (`tools.core: []`) and verifies `gemini-session-metadata` evidence before `review-gate` accepts the run.
+- **Codex (`codex-review`, macOS/Linux):** Checks its saved local qualification receipt against the installed binary, profile, and adapter before launching. Qualification probes sample key denials and do **not** prove complete native-client isolation. Keep Codex file-broker implementation disabled until separately qualified.
+- **Gemini CLI (`gemini-review`, macOS/Linux/Windows):** Launches Gemini CLI with isolated read-only tool settings (`tools.core: []`) and records client-reported `gemini-session-metadata`. `gemini-review qualify` verifies `--version`/`--help`, required flags, and unchanged fixture/settings digests—it does **not** perform behavioral tool-denial probes. Separate cross-platform adapter support from a live qualification on a specific machine.
 - **Review evaluation (`eval-review`):** Strips ground-truth labels and expected-finding metadata before invoking a reviewer on synthetic benchmark diffs, verifying label isolation before scoring.
 - Copied reviewer inputs remain untrusted text.
 
@@ -44,18 +43,19 @@ Independent non-Claude reviewers copy permitted inputs into a separate frozen re
 
 The `gate` runner executes project checks inside a disposable local container:
 - Runs with `--network=none`, `--read-only` rootfs, `--cap-drop=ALL`, `no-new-privileges`, no host bind mounts, and no forwarded host environment.
-- Streams regular files from a Git-selected snapshot; ignored files and untracked host secrets are omitted, tracked `data/` and safe intra-repo relative symlinks are preserved, escaping symlinks are refused, and tracked secret-like paths emit a warning.
-- Built-in presets (`stdlib`, `python-deps`, `node`) install dependencies strictly from manifests committed at the trusted `--base` ref. The trusted image **build** may access the network—always review `gates.dockerfile` and `gates.inputs` before building, and never trust an unreviewed worker-edited build definition.
+- **Two distinct inputs:** The container image, custom Dockerfile/inputs (built-in preset Dockerfiles ship with the `trustship` runtime package), and configured commands come from the trusted `--ref`/`--base` commit (CLI `--cmd` / positional commands override configured commands); the test payload streams a filtered snapshot of **current working-tree bytes** (tracked files plus ordinary non-ignored untracked files; ignored files and untracked name/suffix-matched secret paths are omitted—not general content-based secret detection, and tracked files matching untracked-only secret suffixes such as `.pem`/`.key` still enter the snapshot while tracked `.env`-style paths are omitted with a warning; tracked `data/` and safe intra-repo relative symlinks are preserved, and escaping symlinks are refused). By default `gate` emits a stderr warning on a dirty working tree; pass `--clean` (which captures the snapshot before Docker build) and verify `HEAD` matches the intended commit when attributing a pass to a specific revision.
+- **Built-in presets:** `python-deps` installs from `requirements.txt` first, else `pyproject.toml` `project.dependencies` at `--base` (omitting dev groups/extras and lockfiles). `node` runs `npm` with install scripts disabled on a mutable `node:22-bookworm-slim` base image. The trusted image **build** may access the network—always review `gates.dockerfile` and `gates.inputs` before building, and never trust an unreviewed worker-edited build definition.
 
 ---
 
-## 5. Base-commit policy trust anchor
+## 5. Policy trust anchors per command
 
-Policy is always loaded from a reviewed commit, never the unreviewed working tree:
-- Each task manifest records `policy_base`, and `scope prepare` reads `.agents/workflow.json` via `git show <policy_base>:.agents/workflow.json` before freezing the policy into the bundle.
-- `review-gate` reads policy at `--base` and refuses unless its own runtime version matches that base commit's pin.
-- A feature branch that edits `.agents/workflow.json` or `.agents/workflow.py` therefore gains no authority until reviewed and merged.
-- The runtime stays outside the checkout (or inside `.agents/runtime/`, which workers cannot write). `uvx` pins immutable PyPI versions (though not artifact hashes); teams requiring full line-by-line review should use `init --vendor`.
+Trust inputs vary by command and mode:
+- **Scoped broker planning (`plan` / `scope prepare`):** Defaults `policy_base` to `merge-base` for implementer planning (an explicit `--base` is supported for implementer planning and required for reviewer planning), and `scope prepare` reads `.agents/workflow.json` via `git show <policy_base>:.agents/workflow.json` before freezing policy into the bundle.
+- **Adopted review validation (`review-gate` CLI):** Invoke the trusted base-pinned validator directly (via `uvx trustship@<base-pin> review-gate` or an extracted base runtime, never via an unreviewed candidate branch's `.agents/workflow.py`). In normal adopted mode, `review-gate` reads policy at `--base` and refuses unless its own runtime version matches that base commit's pin (explicit saved/offline policy flags exist for operator-managed runs). A feature branch editing `.agents/workflow.json` or `.agents/workflow.py` gains no authority until reviewed and merged.
+- **Standalone `review` CLI:** Runs in-process `review_gate` checks (synthesizing a default policy on plain repos without `.agents/workflow.json`) rather than the separate base-pinned `review-gate` CLI check. Omitted `coverage` blocks and bare prose `**Verdict: pass**` headers fail closed (`False` coverage). On adopted repos, also run the separate base-pinned `review-gate` command before a trusted merge decision.
+- **Native `sandbox-worker`:** Freezes approved sensitive declarations from the spec and sensitive-pattern policy *before* launching the worker (anchoring to `--base` when passed—failing closed if that base lacks a readable `.agents/workflow.json`—or defaulting to starting `HEAD`), and records `policy_base_sha` in the receipt. Always run separate base-trusted `gate` and fresh review before crediting sandbox results.
+- The `trustship` package stays outside the checkout (or inside `.agents/runtime/`, which file-broker workers cannot write). `uvx` pins immutable PyPI versions (though not artifact hashes); teams requiring full line-by-line review should use `init --vendor`.
 
 ---
 
@@ -72,7 +72,7 @@ Orca bootstrap runs in the user's setup agent before any confined worker dispatc
 This kit is **not** a multi-tenant service or a defense against hostile native clients, malicious local users, compromised host tools, or a dishonest coordinator:
 - Local receipts and hashes are operator-controlled evidence, not cryptographic attestation.
 - `review-gate` checks consistency, provenance, and successful completion; it cannot authenticate model authorship, prove a model read every line, or enforce GitHub branch protection.
-- Keep `.tmp/`, provider histories, credentials, and qualification receipts local and uncommitted.
+- Keep `.tmp/`, provider histories, credentials, and qualification receipts local and uncommitted. On plain repos where `.tmp/` is not in `.gitignore`, live `review` defaults to a private external temp directory (`0700`) outside the repository (and refuses symlinked `--out` targets/ancestors or `TMPDIR` inside the checkout).
 - Passing tests or reviews never grant deployment, data migration, provider activation, or scope expansion.
 
 To report a security issue, avoid attaching transcripts or credentials to public issues; use the repository's private vulnerability reporting channel when available (see [SECURITY.md](../SECURITY.md)).

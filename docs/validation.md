@@ -20,10 +20,10 @@ handling, the installed file set and optional groups, the runtime tests run agai
 a freshly scaffolded project, gate configuration/snapshot restrictions,
 and synthetic Claude/Codex history reading. No provider calls are made by the suite.
 
-The local Docker check uses a trusted committed snapshot:
+The local Docker check builds the image and reads configured commands from a trusted committed `--ref`, while streaming a filtered working-tree snapshot into the container (pass `--clean`—which captures the snapshot before Docker build—and verify `HEAD` matches `--ref` before attributing a pass to that commit):
 
 ```sh
-python3 .agents/workflow.py gate --ref FULL_REVIEWED_SHA \
+python3 .agents/workflow.py gate --ref FULL_REVIEWED_SHA --clean \
   --self-test 'python3 -m unittest discover -s tests -q'
 ```
 
@@ -32,10 +32,7 @@ archive and are covered on the host. A passing offline suite does not establish
 live-client compatibility, model availability, universal native-client isolation,
 or suitability for every project runtime. See [compatibility](compatibility.md).
 
-GitHub CI runs the provider-free suite, documentation links, publication guard
-and demo on pull requests and pushes to `main`. Feature-branch pushes use the PR
-run, avoiding duplicate matrices. Any live model/client qualification must be recorded separately for the
-actual installed versions and host, without committing private transcripts.
+GitHub CI runs the provider-free suite, documentation links, publication guard, and offline demo across `ubuntu-latest` (Python 3.11 & 3.13), `macos-latest` (Python 3.13), and `windows-latest` (Python 3.13), plus `static-checks` (`ruff`) and the live `docker-gate` container job on Ubuntu (Windows has provider-free fixture CI coverage; live Docker Desktop testing on Windows is separate local/pilot validation). Feature-branch pushes use the PR run, avoiding duplicate matrices. Any live model/client qualification must be recorded separately for the actual installed versions and host, without committing private transcripts.
 
 ## Release checks, 2026-11-04
 
