@@ -520,6 +520,11 @@ def main() -> int:
         metavar="COMMAND",
         help="Check command to run inside the isolated gate container (repeatable)",
     )
+    parser.add_argument(
+        "--clean",
+        action="store_true",
+        help="Refuse to run if the working tree has uncommitted or untracked changes",
+    )
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("commands", nargs="*")
     args = parser.parse_args()
@@ -558,6 +563,37 @@ def main() -> int:
                 'Provide at least one check or --self-test (pass --cmd "<command>", '
                 "positional commands, or configure project.checks in .agents/workflow.json)"
             )
+        raw_status = git(root, "status", "--porcelain", "--untracked-files=normal")
+        dirty_status = (
+            raw_status.decode("utf-8", errors="replace")
+            if isinstance(raw_status, bytes)
+            else str(raw_status)
+        ).strip()
+        if dirty_status:
+            if args.clean:
+                raise ValueError(
+                    "Working tree has uncommitted changes; commit or clean them before running "
+                    "gate with --clean"
+                )
+            print(
+                f"gate-sandbox: warning: working tree has uncommitted changes; "
+                f"snapshot includes working-tree bytes, not strictly --ref {ref}",
+                file=sys.stderr,
+            )
+        # Capture the snapshot immediately after the cleanliness check (before Docker build)
+        # so edits during a slow image build cannot silently enter a clean gate run.
+        snapshot = checkout_archive(root)
+        if args.clean:
+            post_raw = git(root, "status", "--porcelain", "--untracked-files=normal")
+            post_dirty = (
+                post_raw.decode("utf-8", errors="replace")
+                if isinstance(post_raw, bytes)
+                else str(post_raw)
+            ).strip()
+            if post_dirty:
+                raise ValueError(
+                    "Working tree changed while capturing snapshot under --clean"
+                )
         tag = image_tag(config, files)
         if subprocess.run(
             [DOCKER, "image", "inspect", tag],
@@ -585,7 +621,6 @@ def main() -> int:
                     check=True,
                     timeout=900,
                 )
-        snapshot = checkout_archive(root)
         if args.self_test:
             tests = [
                 "python -c 'import sys; assert sys.flags.safe_path; print(\"safe import path: PASS\")'",
