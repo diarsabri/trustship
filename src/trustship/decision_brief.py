@@ -457,10 +457,14 @@ def route_decision(
                 "review_record.review_gate_errors",
                 escalation_reasons,
             )
-            # A valid changes_requested review naturally triggers review_gate's "verdict is not pass";
-            # preserve the documented revise route unless other gate errors are present.
+            # A valid changes_requested review naturally triggers review_gate's "review has not passed"
+            # and "unresolved blocking finding"; preserve the documented revise route unless other
+            # gate errors (stale revision, missing evidence, sensitive-file omissions, etc.) exist.
             if verdict == "changes_requested":
-                embedded_gate_errors = [err for err in raw_embedded if err != "verdict is not pass"]
+                expected_revise_errors = {"review has not passed", "unresolved blocking finding"}
+                embedded_gate_errors = [
+                    err for err in raw_embedded if err not in expected_revise_errors
+                ]
             else:
                 embedded_gate_errors = raw_embedded
             if embedded_gate_errors:

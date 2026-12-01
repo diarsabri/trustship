@@ -789,7 +789,9 @@ class DecisionBriefCliTests(unittest.TestCase):
         self.assertEqual(failed_gate_brief["route"], "escalate")
         self.assertIn("sensitive files not reviewed: Makefile", failed_gate_brief["review_gate_errors"])
 
-        # A valid changes_requested record whose only gate error is "verdict is not pass" still routes to revise.
+        # A valid changes_requested record validated by real review_gate.validate_review() still routes to revise.
+        from trustship import review_gate
+
         valid_revise_review = _sample_review(
             verdict="changes_requested",
             findings=[
@@ -804,8 +806,41 @@ class DecisionBriefCliTests(unittest.TestCase):
                 }
             ],
         )
-        valid_revise_review["review_gate_passed"] = False
-        valid_revise_review["review_gate_errors"] = ["verdict is not pass"]
+        valid_revise_review.update(
+            {
+                "version": 1,
+                "policy_sha256": "c" * 64,
+                "launch_receipt_sha256": "d" * 64,
+                "review_report_sha256": "e" * 64,
+                "planner": {"agent": "human"},
+                "implementation_authorship": "human",
+                "implementer_session_id": None,
+            }
+        )
+        sample_policy = {
+            "version": 2,
+            "repository": valid_revise_review["repository"],
+            "roles": {
+                "planner": [{"agent": "claude", "model": "claude-opus-4-6", "enabled": True}],
+                "reviewer": [
+                    {
+                        "agent": valid_revise_review["reviewer"]["agent"],
+                        "model": valid_revise_review["reviewer"]["requested_model"],
+                        "enabled": True,
+                    }
+                ],
+            },
+        }
+        actual_gate_errors = review_gate.validate_review(
+            valid_revise_review,
+            sample_policy,
+            head=HEAD_SHA,
+            base=BASE_SHA,
+            policy_digest="c" * 64,
+        )
+        self.assertEqual(actual_gate_errors, ["review has not passed", "unresolved blocking finding"])
+        valid_revise_review["review_gate_passed"] = not actual_gate_errors
+        valid_revise_review["review_gate_errors"] = actual_gate_errors
         revise_brief = decision_brief.route_decision(valid_revise_review, gate_status="passed")
         self.assertEqual(revise_brief["route"], "revise")
         self.assertEqual(revise_brief["review_gate_errors"], [])
