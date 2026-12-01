@@ -151,7 +151,7 @@ See [docs/skills.md](https://github.com/diarsabri/trustship/blob/v0.1.1/docs/ski
 | Surface | Support |
 | --- | --- |
 | **Coordinators / Planners** | Claude Code, Codex (coordinators); Gemini CLI, Antigravity (planners — Antigravity is opt-in experimental, planner-only) |
-| **Delegated workers (optional)** | `sandbox-worker` (Claude, Codex, or Gemini CLI, default); `file-broker` (Claude MCP file-only broker, opt-in) |
+| **Delegated workers (optional)** | `sandbox-worker` (Claude, Codex, Gemini CLI, or Antigravity, default); `file-broker` (Claude MCP file-only broker, opt-in) |
 | **Independent reviewers** | Claude Code, Codex (opt-in, macOS/Linux), Gemini CLI (opt-in, macOS/Linux/Windows) |
 | **OpenCode** | Setup and shared instructions (confined workers not qualified) |
 | **Platforms & checks** | macOS, Linux, Windows (native); Docker offline gates + macOS/Xcode `native-check` |

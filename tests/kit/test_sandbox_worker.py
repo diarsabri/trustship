@@ -155,13 +155,14 @@ class SandboxWorkerTests(unittest.TestCase):
         sandbox_worker.validate_agent_and_model("claude", "claude-sonnet-4-5")
         sandbox_worker.validate_agent_and_model("codex", "gpt-5.4-codex")
         sandbox_worker.validate_agent_and_model("gemini", "gemini-2.5-pro")
+        sandbox_worker.validate_agent_and_model("antigravity", "gemini-4-neon-medium")
         for bad_agent, bad_model in (
             ("claude", "sonnet"),
             ("claude", "latest"),
             ("codex", "gpt"),
             ("codex", "gpt-5-latest"),
             ("gemini", "gemini-latest"),
-            ("antigravity", "gemini-4-neon-medium"),
+            ("antigravity", "gemini-latest"),
             ("unknown", "gpt-5.4"),
         ):
             with self.subTest(agent=bad_agent, model=bad_model):
@@ -533,7 +534,7 @@ class SandboxWorkerTests(unittest.TestCase):
         (self.root / "custom/app.cfg").unlink()
         (self.root / "custom").rmdir()
 
-    def test_gemini_sandbox_worker_builds_expected_argv(self):
+    def test_gemini_and_antigravity_sandbox_workers(self):
         # Gemini CLI worktree & docker argv + dry-run validation
         gem_plan = sandbox_worker.run_sandbox_worker(
             self.root,
@@ -558,6 +559,81 @@ class SandboxWorkerTests(unittest.TestCase):
             gem_docker[-5:],
             ["gemini", "--model", "gemini-2.5-pro", "--approval-mode", "auto_edit"],
         )
+
+        # Antigravity CLI worktree & docker argv + prompt-flag transport validation
+        agy_plan = sandbox_worker.run_sandbox_worker(
+            self.root,
+            spec="specs/retry.md",
+            agent="antigravity",
+            model="gemini-4-neon-medium",
+            dry_run=True,
+            binary="/fake/agy",
+        )
+        self.assertEqual(
+            agy_plan["argv"],
+            [
+                "/fake/agy",
+                "--mode",
+                "accept-edits",
+                "--sandbox",
+                "--disable-slash-commands",
+                "--settings",
+                sandbox_worker.ANTIGRAVITY_SANDBOX_SETTINGS,
+                "--model",
+                "gemini-4-neon-medium",
+                "--print",
+                "<prompt>",
+            ],
+        )
+        agy_docker = sandbox_worker.build_agent_argv(
+            agent="antigravity",
+            model="gemini-4-neon-medium",
+            confinement="docker-sandbox",
+            root=self.root,
+            binary="agy",
+        )
+        self.assertEqual(
+            agy_docker[-11:],
+            [
+                "agy",
+                "--mode",
+                "accept-edits",
+                "--sandbox",
+                "--disable-slash-commands",
+                "--settings",
+                sandbox_worker.ANTIGRAVITY_SANDBOX_SETTINGS,
+                "--model",
+                "gemini-4-neon-medium",
+                "--print",
+                "<prompt>",
+            ],
+        )
+
+        # Live Antigravity invocation passes rendered prompt to --print and input=None on stdin.
+        captured: dict[str, object] = {}
+
+        def agy_runner(argv, **kwargs):
+            captured["argv"] = list(argv)
+            captured["input"] = kwargs.get("input")
+            return subprocess.CompletedProcess(argv, 0, stdout="OK\n", stderr="")
+
+        agy_receipt = sandbox_worker.run_sandbox_worker(
+            self.root,
+            spec="specs/retry.md",
+            agent="antigravity",
+            model="gemini-4-neon-medium",
+            out=self.root / ".tmp/worker-agy",
+            source_env={"PATH": os.environ.get("PATH", "/usr/bin")},
+            binary="/fake/agy",
+            runner=agy_runner,
+        )
+        self.assertTrue(agy_receipt["ok"], agy_receipt)
+        self.assertIsNone(captured["input"])
+        exec_argv = captured["argv"]
+        assert isinstance(exec_argv, list)
+        self.assertEqual(exec_argv[-2], "--print")
+        self.assertIn("Never swallow KeyboardInterrupt", exec_argv[-1])
+        self.assertEqual(agy_receipt["argv"][-2:], ["--print", "<prompt>"])
 
         # Explicit --base without readable .agents/workflow.json fails closed.
         with unittest.mock.patch.object(sandbox_worker.policy, "try_base_config", return_value=None):

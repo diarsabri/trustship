@@ -27,7 +27,7 @@ and coordinated Orca sessions.
 4. Distinguish the current setup agent from the future task coordinator. OpenCode
    can perform setup, but the kit's enabled task-coordinator profiles are currently
    Claude/Codex (with Antigravity as an experimental opt-in planner). Sandboxed
-   implementation (`sandbox-worker`) supports Claude, Codex, or Gemini CLI, while opt-in
+   implementation (`sandbox-worker`) supports Claude, Codex, Gemini CLI, or Antigravity, while opt-in
    `file-broker` implementation requires Claude Code; independent review supports
    Claude Code, Codex (opt-in, macOS/Linux), and Gemini CLI (opt-in, cross-platform).
    Resolve missing clients and real account preferences; do not silently claim an
