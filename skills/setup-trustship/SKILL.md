@@ -159,11 +159,14 @@ missing, finish independent configuration work and state exactly what is unverif
 
 Show the three revisions printed by `python3 .agents/workflow.py status`.
 A new workspace inherits committed HEAD. The default Docker gate reads policy
-and build inputs from the locally recorded origin default branch. A new worker
-trusts the merge base of HEAD with origin/HEAD. For a bootstrap check, inspect
-the exact committed policy, Dockerfile and build inputs first, then run
-`python3 .agents/workflow.py gate --ref REVIEWED_SHA 'PROJECT_CHECK'` with the
-project's real command. Record this as a check of that explicit revision.
+and build inputs from the locally recorded origin default branch while streaming
+working-tree bytes into the container (pass `--clean` to refuse dirty trees before
+Docker build). `plan` / `file-broker` trusts the merge base of HEAD with `origin/HEAD`
+(while `sandbox-worker` anchors sensitive-pattern policy to `--base` when passed, else
+starting `HEAD`). For a bootstrap check, inspect the exact committed policy, Dockerfile
+and build inputs first, then run
+`python3 .agents/workflow.py gate --ref REVIEWED_SHA --clean 'PROJECT_CHECK'` with the
+project's real command and record both the tested checkout `HEAD` and the trusted `--ref`.
 After the user integrates adoption, refresh the default branch reference and
 verify policy at both default revisions from the intended task checkout. A
 diverged task branch can still have an older merge base. Preserve local commits

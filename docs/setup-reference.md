@@ -208,7 +208,7 @@ not a provider attestation. See the [compatibility notes](compatibility.md).
 
 Installer preview lists any top-level Xcode project or workspace, its shared
 schemes, the test targets and test plans declared by those schemes, and common
-dependency locks. Select the scheme and simulator for your project. Read the
+dependency locks. Select the scheme and destination (simulator or macOS host) for your project. Read the
 project's dependency instructions and prepare required local build artifacts.
 Pass their paths with repeatable `--requires` options, for example an ignored
 XCFramework. Preview does not run Xcode or install dependencies.
@@ -231,8 +231,8 @@ python3 .agents/workflow.py native-check --container App.xcodeproj --scheme MacA
 ```
 
 Keep the command under coordinator control. Record its JSON output with review
-evidence. It reports the commit, Xcode, simulator, test counts, log and result
-bundle paths. An unavailable simulator, missing prerequisite, build failure or
+evidence. It reports the commit, Xcode, destination/device, test counts, log and result
+bundle paths. An unavailable destination, missing prerequisite, build failure or
 run with zero executed tests fails the host check. Portable checks still run
 through the isolated Docker gate and have their own results.
 

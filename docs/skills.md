@@ -34,14 +34,14 @@ flowchart TD
 ### `setup-trustship`
 
 - **Source:** [skills/setup-trustship/SKILL.md](../skills/setup-trustship/SKILL.md)
-- **Purpose:** Install and adopt the workflow into an existing or new repository from inside Claude Code, Codex, or OpenCode—including bootstrapping Orca when missing.
+- **Purpose:** Install and adopt TrustShip into an existing or new repository from inside Claude Code, Codex, or OpenCode—optionally bootstrapping Orca when multi-worktree orchestration is requested.
 - **When it runs:** Initial repository adoption or deliberate upgrade, triggered via [INSTALL.md](../INSTALL.md) or `npx skills add diarsabri/trustship --skill setup-trustship --copy`.
 - **What it does:**
   1. Inspects Git status, existing instructions (`AGENTS.md`, `CLAUDE.md`), stack, and checks without disturbing unrelated work.
-  2. Runs the bundled helper `adopt.py prerequisites` / `adopt.py bootstrap --apply` to detect or install Orca (automated via Homebrew on macOS; guided on Linux/Windows).
+  2. When Orca multi-worktree orchestration is requested, runs `adopt.py prerequisites` / `adopt.py bootstrap --apply` to detect or install Orca (automated via Homebrew on macOS; guided on Linux/Windows).
   3. Previews and applies `uvx trustship@0.1.0 init`, then merges any differing files staged under `.tmp/trustship/merge/`.
   4. Configures real check commands, exact model IDs, and Docker gate settings in `.agents/workflow.json`.
-  5. Verifies the result (`workflow.py check`, `doctor`, `status`, and reviewed `gate`) and optionally hands off into a fresh Orca coordinator session (`workflow.py start --wait-for-task`).
+  5. Verifies the result (`workflow.py check`, `doctor`, `status`, and reviewed `gate`) and, when Orca is used, optionally hands off into a fresh Orca coordinator session (`workflow.py start --wait-for-task`).
 - **Bundled assets:**
   - `scripts/adopt.py` — Standalone Python 3.11+ CLI (`prerequisites [--check-runtime]`, `bootstrap [--apply]`) for read-only Orca detection and macOS Homebrew bootstrap.
   - `references/adoption.md` — Detailed guidance for platform installers, instruction merging, v1 migration, and custom Docker gate images (e.g., Node, Lua).
@@ -51,7 +51,7 @@ flowchart TD
 
 ## Installed project workflow skills
 
-All five skills below are installed into `.agents/skills/` by full `init --apply` (`init --minimal` omits them in favor of per-user plugin/skill installs).
+All five skills below are installed into `.agents/skills/` by full `init --apply`. In `--minimal` repos (3 paths), install them per user via plugin or `npx skills add diarsabri/trustship -g --copy` and use pinned `uvx trustship@<version>` for `check`, `gate`, `review`, `status`, and `start` (`.agents/workflow.py` and `plan`/`file-broker` require full adoption).
 
 ### 1. `start-task`
 

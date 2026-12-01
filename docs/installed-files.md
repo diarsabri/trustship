@@ -112,7 +112,7 @@ Five 12-line wrappers (`start-task`, `spec-and-delegate`, `review-pr`, `project-
 
 | Flag | Added files | What it installs |
 | --- | --- | --- |
-| `--minimal` | **3 paths total** | Installs only `.agents/workflow.json` (`runtime.install_mode: "minimal"`), compact `AGENTS.md` (merge candidate if existing), and `.gitignore` `.tmp/` rule. Mutually exclusive with `--vendor`, `--opencode`, and `--pre-push-hook`. Run `check`, `gate`, and `review` via pinned `uvx trustship@0.1.0 ...` (`.agents/workflow.py`, `start`, `status`, and `plan` require full adoption). To switch an existing full checkout to minimal mode, use `migrate --minimal` (updates pin and reports `requires_merge`, `removable`, and `review_before_removing` without deleting files). |
+| `--minimal` | **3 paths total** | Installs only `.agents/workflow.json` (`runtime.install_mode: "minimal"`), compact `AGENTS.md` (merge candidate if existing), and `.gitignore` `.tmp/` rule. Mutually exclusive with `--vendor`, `--opencode`, and `--pre-push-hook`. Run `check`, `gate`, `review`, `status`, and `start` (with Orca prerequisites) via pinned `uvx trustship@0.1.0 ...` (`.agents/workflow.py` and `plan` require full adoption; `start`/`status` minimal support ships after `0.1.0`). To switch an existing full checkout to minimal mode, use `migrate --minimal` (updates pin and reports `requires_merge`, `removable`, and `review_before_removing` without deleting files). |
 | `--opencode` | **+5 files** (32 total) | Thin command adapters in `.opencode/commands/{start-task,spec-and-delegate,review-pr,project-handoff,session-recover}.md` routing OpenCode to `AGENTS.md` and `.agents/skills/`. |
 | `--pre-push-hook` | **+1 file** (28 total) | Executable `.githooks/pre-push` script blocking direct pushes to `main` and `master`. Not enabled automatically; activate with `git config core.hooksPath .githooks`. |
 | `--vendor` | **+62 files** (89 total) | Copies the entire `trustship` package into `.agents/runtime/trustship/` (25 Python modules, 3 gate Dockerfiles, `sensitive.json`, and 33 packaged template files) so `.agents/workflow.py` runs completely offline without `uvx` or PyPI. |
@@ -133,9 +133,9 @@ When `--vendor` is used, `.agents/runtime/trustship/` contains:
 
 ### Installing workflow skills per user (for `--minimal` repos)
 
-Because `--minimal` omits `.agents/skills/` from the repository, install the 5 workflow skills per user once and verify your client discovers them before treating setup as complete:
+Because `--minimal` omits `.agents/skills/` from the repository, install the 5 workflow skills per user once and verify your client discovers them before treating setup as complete (in a 3-path checkout, use pinned `uvx trustship@<version>` for `check`, `gate`, `review`, `status`, and `start`, and direct coordination—full adoption is required for `.agents/workflow.py` and `plan`):
 - **Claude Code:** Add the self-hosted marketplace (`.claude-plugin/marketplace.json`) and install the `trustship` plugin (`/plugin marketplace add diarsabri/trustship`, then `/plugin install trustship@trustship`).
-- **Codex:** Register the local/remote marketplace (`.codex-plugin/plugin.json`) and install/enable the `trustship` plugin (see [Codex local marketplaces](https://developers.openai.com/plugins/build/plugins#how-local-marketplaces-work)).
+- **Codex:** Register a local marketplace entry pointing to this repository's `.codex-plugin/plugin.json` plugin manifest and install/enable `trustship` (see [Codex local marketplaces](https://developers.openai.com/plugins/build/plugins#how-local-marketplaces-work)), or use the Skills CLI fallback below.
 - **Skills CLI (global):** `npx skills add diarsabri/trustship -g --copy` (selecting the workflow skills).
 
 ---
@@ -150,32 +150,32 @@ Because `--minimal` omits `.agents/skills/` from the repository, install the 5 w
    - Existing `.gitignore` and `.gitattributes` only receive missing workflow rule lines appended under `# TrustShip`.
    - Existing `.agents/workflow.json` is kept untouched.
    - Any other differing target file (such as your existing `AGENTS.md` or `CLAUDE.md`) is left untouched; the kit's proposed version is staged at `.tmp/trustship/merge/<path>` and listed in `requires_merge`. Merge into the target before reapplying, as repeated `--apply` runs refresh the staged candidates under `.tmp/trustship/merge/`.
-3. **Executable bits on Windows:** Because Windows file modes do not track POSIX executable bits, `init --apply` outputs an `executables` JSON array and a generic `git add --chmod=+x -- <paths>` template—substitute the listed paths (such as `.agents/workflow.py`, and `.githooks/pre-push` when enabled).
+3. **Executable bits on Windows:** Because Windows file modes do not track POSIX executable bits, `init --apply` outputs an `executable` JSON array and a generic `git add --chmod=+x -- <paths>` template—substitute the listed paths (such as `.agents/workflow.py`, and `.githooks/pre-push` when enabled).
 
 ---
 
 ## CLI reference (`trustship` / `.agents/workflow.py`)
 
-In full adoption, run commands through `python3 .agents/workflow.py <command>` (or `python` / `py -3` on Windows). In `--minimal` mode or standalone plain repos, invoke `uvx trustship@0.1.0 <command>` directly (note: `start`, `status`, and `plan` require full adoption):
+In full adoption, run commands through `python3 .agents/workflow.py <command>` (or `python` / `py -3` on Windows). In `--minimal` mode or standalone plain repos, invoke `uvx trustship@0.1.0 <command>` directly (full adoption is required for `.agents/workflow.py` and `plan`; newer flags such as `gate --clean`, `sandbox-worker --base`, and minimal `start`/`status` ship in the next release after `0.1.0`):
 
 | Command | Purpose |
 | --- | --- |
-| `status` | Show coordinator, prerequisite problems, revision/policy presence, and configured checks (exits 1 if launch prerequisites are missing; check `.agents/workflow.json` for `runtime.version`). |
+| `status` | Show project name, pinned `Runtime: trustship <version>` (with `(minimal)` when applicable), coordinator, prerequisite problems, revision/policy presence, and configured checks (exits 1 if launch prerequisites are missing). |
 | `doctor` | Inspect the running Python interpreter (`python_supported`), host binaries (`git`, `orca`, `claude`, `codex`, `docker`), and contract health (exits 0 when Python, Git, and contract are valid, even if Docker/Orca/provider CLIs are absent). |
 | `check` | Verify `.agents/workflow.json`, exact model IDs, role rules, and thin skill/adapter parity (supports full and `--minimal` modes). |
-| `start [TASK]` | Open a fresh Orca worktree from the current committed checkout and hand off a new coordinator (`--dry-run`, `--wait-for-task`). |
-| `plan` | Build a task manifest and brief from an approved spec (`--role implementer` with `--confinement sandbox\|file-broker`, or `--role reviewer --base <sha>` with optional `--coordinator-checks`). |
+| `start [TASK]` | Open a fresh Orca worktree from the current committed checkout and hand off a new coordinator (`--dry-run`, `--wait-for-task`; supports full and `--minimal` layouts). |
+| `plan` | Build a task manifest and brief from an approved spec (`--role implementer` with `--confinement sandbox\|file-broker`, or `--role reviewer --base <sha>` with optional `--coordinator-checks`; requires full adoption). |
 | `scope` | Manage opt-in file-only scoped Claude bundles (`prepare`, `probe`, `launch`, `serve`, `validate`, `status`, `revoke`). |
-| `sandbox-worker` | Run a native Claude or Codex worker directly from an approved spec (`--confinement worktree-sandbox` default: prepared checkout + env scrubbing + post-run path audit; `docker-sandbox`: operator-built image with `--network=none`). |
+| `sandbox-worker` | Run a native Claude or Codex worker directly from an approved spec (`--confinement worktree-sandbox` default: prepared checkout + env scrubbing + pre-launch spec/policy freezing via optional `--base` + post-run path audit; `docker-sandbox`: operator-built image with `--network=none`). |
 | `resume-dispatch` | Wait for local macOS Claude folder-trust acceptance in an Orca terminal and dispatch the prepared brief once. |
-| `gate` | Build a trusted Docker image from a reviewed ref (or `--preset stdlib\|python-deps\|node`) and run checks (`--cmd` or configured checks) against working-tree files in an offline container; works standalone without `.agents/`. |
+| `gate` | Build a trusted Docker image from a reviewed ref (or `--preset stdlib\|python-deps\|node`) and run checks (`--cmd` or configured checks) against filtered working-tree files in an offline container (warns on dirty trees; pass `--clean` to refuse uncommitted/untracked changes before Docker build); works standalone without `.agents/`. |
 | `native-check` | Run reviewed Apple/Xcode simulator or macOS host tests (`xcodebuild test`) on a macOS coordinator host and emit structured evidence JSON. |
-| `review` | Run a fresh standalone read-only diff review (Claude, Codex, or Gemini CLI; no Orca or `.agents/` required) and run in-process `review_gate` checks (pass `--out` outside the repo on plain repos; run base-pinned `review-gate` on adopted repos). |
+| `review` | Run a fresh standalone read-only diff review (Claude, Codex, or Gemini CLI; no Orca or `.agents/` required) and run in-process `review_gate` checks (requires explicit structured coverage on `pass`, defaults to `.tmp/agent-reviews/<head>` when Git-ignored or a private external temp dir on plain repos; run base-pinned `review-gate` on adopted repos). |
 | `codex-review` | Qualify a local Codex binary/profile (`qualify`, macOS/Linux) and run a frozen-input read-only Codex review (`run`). |
 | `gemini-review` | Qualify a local Gemini CLI binary (`qualify`, macOS/Linux/Windows) and run a frozen-input read-only Gemini review (`run`). |
-| `review-gate` | Validate revision-bound review evidence (`report.md`, `launch.json`, `review.json`, `sensitive-paths.txt`, and base policy) at the base commit's pinned version. |
+| `review-gate` | Validate revision-bound review evidence (`report.md`, `launch.json`, `review.json`, `sensitive-paths.txt`, and base policy; built-in sensitive globs include `.github/workflows/*` and common workflow controls) at the base commit's pinned version. |
 | `eval-review` | Score one of the three built-in reviewer runners (default Claude, or locally qualified Codex/Gemini) against the built-in 6-case synthetic corpus or local `--cases` with strict label isolation (`--dry-run` verifies isolation with 0 model calls). |
-| `decision-brief` | Deterministically route `--review <review.json>` + `--gate-status` (defaults to `passed` if omitted; pass explicit status and `--gate-error`) into `revise`, `escalate`, or `ready_for_human_merge` (exits 0 by default; add `--fail-unless-ready` for automation) and emit Markdown/JSON briefs or `--summarize-history`. |
+| `decision-brief` | Deterministically route `--review <review.json>` + `--gate-json`/`--gate-status` (defaults to `not_run` if omitted so unverified runs fail closed; pass `--gate-error` for any review-validation failures) into `revise`, `escalate`, or `ready_for_human_merge` (exits 0 by default; add `--fail-unless-ready` for automation) and emit Markdown/JSON briefs or `--summarize-history`. |
 | `init` | Preview or apply workflow adoption into a target repository (`--target`, `--apply`, `--minimal`, `--vendor`, `--opencode`, `--pre-push-hook`). |
 | `migrate` | Preview or apply migration from legacy v1 layouts or shrink a full TrustShip checkout to minimal mode (`--minimal`) without deleting files. |
 

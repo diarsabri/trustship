@@ -32,11 +32,12 @@ and coordinated Orca sessions.
    Claude Code, Codex (opt-in, macOS/Linux), and Gemini CLI (opt-in, cross-platform).
    Resolve missing clients and real account preferences; do not silently claim an
    unavailable template provider is ready or enable unsupported worker profiles.
-5. Follow the skill completely. Bootstrap Orca and preview the published install with
-   `uvx trustship@0.1.0 init`. Repeat with `--apply`, merge custom
-   instructions, configure project checks/runtime, and validate the result. The
-   helper's bootstrap plans by default; `bootstrap --apply` performs its supported
-   Orca installation/startup steps when this is within the user's request.
+5. Follow the skill completely. When the user requested Orca multi-worktree
+   orchestration, bootstrap Orca (`bootstrap --apply` performs its supported Orca
+   installation/startup steps when within the user's request); otherwise skip Orca
+   bootstrap. Preview the published install with `uvx trustship@0.1.0 init`, repeat
+   with `--apply`, merge custom instructions, configure project checks/runtime, and
+   validate the result.
 6. Handle steps with your tools when possible. Ask the user only for actual system
    permissions, first-launch choices, sign-in or material preferences you cannot
    resolve. Resume the installation afterward. Never bypass OS security, invent
