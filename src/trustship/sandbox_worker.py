@@ -482,6 +482,7 @@ def run_sandbox_worker(
     spec: str,
     agent: str,
     model: str,
+    policy_base: str | None = None,
     out: Path | None = None,
     confinement: str = DEFAULT_CONFINEMENT,
     keep_env: Iterable[str] = (),
@@ -510,12 +511,44 @@ def run_sandbox_worker(
         raise ValueError("--timeout must be a positive integer number of seconds")
 
     intent = task_plan.parse_intent_spec(spec_path)
+    # Snapshot approved sensitive paths from the spec BEFORE the worker executes
+    # so a worker cannot self-approve sensitive paths by editing the spec file.
+    approved_sensitive = _approved_sensitive_from_spec(spec_path)
     keep_tuple = parse_keep_env(keep_env)
     clean_env, scrubbed_env_keys = scrub_environment(source_env, keep_tuple)
 
     base_sha = _git_text(resolved_root, "rev-parse", "HEAD").strip()
     if not _FULL_SHA_RE.fullmatch(base_sha):
         raise ValueError("Checkout HEAD is not a valid commit SHA")
+    if policy_base is not None:
+        cleaned_base = policy_base.strip() if isinstance(policy_base, str) else ""
+        if not cleaned_base or cleaned_base.startswith("-"):
+            raise ValueError(f"Invalid --base ref: {policy_base!r}")
+        try:
+            policy_base_sha = _git_text(
+                resolved_root,
+                "rev-parse",
+                "--verify",
+                "--end-of-options",
+                f"{cleaned_base}^{{commit}}",
+            ).strip()
+        except subprocess.CalledProcessError as exc:
+            raise ValueError(
+                f"--base ref did not resolve to a valid commit SHA: {policy_base!r}"
+            ) from exc
+        if not _FULL_SHA_RE.fullmatch(policy_base_sha):
+            raise ValueError(f"--base ref did not resolve to a valid commit SHA: {policy_base!r}")
+        loaded_policy = policy.try_base_config(resolved_root, policy_base_sha)
+        if loaded_policy is None:
+            raise ValueError(
+                f"Explicit --base {policy_base!r} ({policy_base_sha}) does not contain a readable "
+                f"{task_scope.CONFIG}"
+            )
+        _, base_cfg = loaded_policy
+        sensitive_patterns = policy.sensitive_patterns(base_cfg)
+    else:
+        policy_base_sha = base_sha
+        sensitive_patterns = _trusted_sensitive_patterns(resolved_root, policy_base_sha)
     baseline_clean = is_clean_baseline(resolved_root)
 
     out_dir = (
@@ -568,6 +601,7 @@ def run_sandbox_worker(
             "model": model,
             "spec": spec,
             "base_sha": base_sha,
+            "policy_base_sha": policy_base_sha,
             "baseline_clean": baseline_clean,
             "out": str(out_dir),
             "argv": argv,
@@ -642,9 +676,7 @@ def run_sandbox_worker(
     )
 
     protected_controls = [p for p in changed_paths if is_protected_control(p)]
-    sensitive_patterns = _trusted_sensitive_patterns(resolved_root, base_sha)
     detected_sensitive = policy.sensitive_paths(changed_paths, sensitive_patterns)
-    approved_sensitive = _approved_sensitive_from_spec(spec_path)
     unapproved_sensitive = [p for p in detected_sensitive if p not in approved_sensitive]
 
     policy_violations: list[str] = []
@@ -673,6 +705,7 @@ def run_sandbox_worker(
         "model": model,
         "spec": spec,
         "base_sha": base_sha,
+        "policy_base_sha": policy_base_sha,
         "head_sha": head_sha,
         "diff_stat": diff_stat,
         "changed_paths": changed_paths,
@@ -701,6 +734,7 @@ def _format_dry_run(plan: dict[str, Any]) -> str:
         f"  agent:          {plan['agent']} ({plan['model']})",
         f"  spec:           {plan['spec']}",
         f"  base_sha:       {plan['base_sha']} (clean={plan['baseline_clean']})",
+        f"  policy_base:    {plan['policy_base_sha']}",
         f"  out:            {plan['out']}",
         f"  command:        {' '.join(plan['argv'])}",
         f"  scrubbed_env:   {len(plan['scrubbed_env_keys'])} keys stripped",
@@ -746,6 +780,11 @@ def main(argv: list[str] | None = None) -> int:
         "--model",
         required=True,
         help="Exact versioned model ID validated via providers.py",
+    )
+    parser.add_argument(
+        "--base",
+        default=None,
+        help="Optional trusted base ref for sensitive-pattern policy lookup (default: starting HEAD)",
     )
     parser.add_argument(
         "--out",
@@ -794,6 +833,7 @@ def main(argv: list[str] | None = None) -> int:
             spec=args.spec,
             agent=args.agent,
             model=args.model,
+            policy_base=args.base,
             out=args.out,
             confinement=args.confinement,
             keep_env=args.keep_env,

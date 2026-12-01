@@ -40,7 +40,7 @@ PLUGIN_HINTS = {
         "claude plugin install trustship@trustship",
     ],
     "codex": "Install the Codex plugin from diarsabri/trustship (.codex-plugin/plugin.json) or via npx skills",
-    "skills": "npx skills add diarsabri/trustship",
+    "skills": "npx skills add diarsabri/trustship -g --copy",
 }
 
 
@@ -54,7 +54,7 @@ def render_minimal_agents_md(version: str = __version__) -> bytes:
         "Read `.agents/workflow.json` for this project's identity, verification commands, and role policy.",
         'This repository uses the minimal TrustShip layout (`install_mode: "minimal"`).',
         f"Run workflow commands through `{cli}` and install workflow skills per user via",
-        "the Claude/Codex plugin or `npx skills add diarsabri/trustship`.",
+        "the Claude/Codex plugin or `npx skills add diarsabri/trustship -g --copy`.",
         f"Workflow reference: {docs_url}docs/architecture.md",
         "",
         "## Default task routing",

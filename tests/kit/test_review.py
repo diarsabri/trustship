@@ -461,7 +461,7 @@ class StandaloneReviewTests(unittest.TestCase):
         plan = json.loads(out)
         self.assertIn("logo.bin", plan["changed_paths"])
 
-    def test_markdown_verdict_header_fallback_passes_without_sensitive_changes(self):
+    def test_markdown_verdict_header_fallback_fails_closed_without_coverage(self):
         root = (self.tmp / "simple-repo").resolve()
         root.mkdir()
         _git(root, "init", "-q")
@@ -484,10 +484,183 @@ class StandaloneReviewTests(unittest.TestCase):
                 root, ["--base", base, "--out", str(out_dir), "--json"]
             )
 
-        self.assertEqual(code, 0, err)
+        self.assertEqual(code, 1, err)
         payload = json.loads(out)
-        self.assertTrue(payload["ok"])
-        self.assertEqual(payload["verdict"], "pass")
+        self.assertFalse(payload["ok"])
+        self.assertFalse(payload["gate_passed"])
+        self.assertTrue(
+            any("coverage" in error.lower() for error in payload["gate_errors"]),
+            payload["gate_errors"],
+        )
+
+    def test_json_pass_without_coverage_fails_closed_and_plain_repo_uses_external_out(self):
+        root = (self.tmp / "plain-out-repo").resolve()
+        root.mkdir()
+        _git(root, "init", "-q")
+        (root / "hello.py").write_text("x = 1\n", encoding="utf-8", newline="\n")
+        base = _commit(root, "init")
+        (root / "hello.py").write_text("x = 2\n", encoding="utf-8", newline="\n")
+        head = _commit(root, "update x")
+
+        # Without .gitignore ignoring .tmp/, default --out must stay outside the repo.
+        code_dry, out_dry, err_dry = _run_main_in(
+            root, ["--base", base, "--dry-run", "--json"]
+        )
+        self.assertEqual(code_dry, 0, err_dry)
+        dry_payload = json.loads(out_dry)
+        self.assertFalse(Path(dry_payload["out"]).is_relative_to(root))
+        self.assertFalse((root / ".tmp").exists())
+
+        # Live run on a plain repo allocates a private external dir outside root.
+        def fake_claude(argv, *, cwd, prompt, timeout):
+            report = _verdict_markdown(
+                {
+                    "verdict": "pass",
+                    "summary": "Clean constant update.",
+                    "coverage": {
+                        "complete_diff": True,
+                        "acceptance_criteria": True,
+                        "test_evidence": True,
+                    },
+                    "sensitive_files_reviewed": [],
+                    "findings": [],
+                }
+            )
+            return subprocess.CompletedProcess(argv, 0, stdout=report, stderr="")
+
+        with (
+            patch.object(review, "_resolve_claude_binary", return_value="/fake/bin/claude"),
+            patch.object(review, "_run_claude_process", side_effect=fake_claude),
+        ):
+            code_live, out_live, err_live = _run_main_in(root, ["--base", base, "--json"])
+        self.assertEqual(code_live, 0, err_live)
+        live_payload = json.loads(out_live)
+        live_out = Path(live_payload["out"])
+        self.addCleanup(lambda: review.shutil.rmtree(live_out, ignore_errors=True))
+        self.assertTrue(live_out.is_dir())
+        self.assertFalse(live_out.is_relative_to(root))
+        self.assertFalse((root / ".tmp").exists())
+        if os.name == "posix":
+            self.assertEqual(live_out.stat().st_mode & 0o777, 0o700)
+
+        # Reject TMPDIR resolving inside the repository.
+        inside_tmp = root / "inner-tmp"
+        inside_tmp.mkdir()
+        with patch.object(review.tempfile, "gettempdir", return_value=str(inside_tmp)):
+            with self.assertRaisesRegex(ValueError, "inside the repository"):
+                review._default_review_out(root, head, dry_run=False)
+        inside_tmp.rmdir()
+
+        # First-run .gitignore with '.tmp/' (directory does not exist yet) uses .tmp/agent-reviews/<head>.
+        (root / ".gitignore").write_text(".tmp/\n", encoding="utf-8", newline="\n")
+        self.assertFalse((root / ".tmp").exists())
+        self.assertEqual(
+            review._default_review_out(root, head, dry_run=True),
+            root / ".tmp/agent-reviews" / head,
+        )
+
+        # git check-ignore failure (e.g. exit 128) must raise ValueError rather than falling back.
+        with patch.object(
+            review.subprocess,
+            "run",
+            return_value=subprocess.CompletedProcess(["git"], 128, stdout=b"", stderr=b"fatal: bad"),
+        ):
+            with self.assertRaisesRegex(ValueError, "git check-ignore failed"):
+                review._default_review_out(root, head, dry_run=True)
+
+        # Symlinked --out and symlinked artifact targets must be refused on POSIX.
+        if os.name == "posix":
+            real_target = self.tmp / "real-out-dir"
+            real_target.mkdir()
+            sym_out = self.tmp / "sym-out-dir"
+            sym_out.symlink_to(real_target)
+            code_sym, _, err_sym = _run_main_in(
+                root, ["--base", base, "--out", str(sym_out), "--dry-run"]
+            )
+            self.assertEqual(code_sym, 1)
+            self.assertIn("symlink", err_sym.lower())
+
+            # Deeper symlinked ancestor (even pointing to system tempdir) must be rejected.
+            code_nested, _, err_nested = _run_main_in(
+                root, ["--base", base, "--out", str(sym_out / "a" / "b"), "--dry-run"]
+            )
+            self.assertEqual(code_nested, 1)
+            self.assertIn("symlink", err_nested.lower())
+
+            sym_to_tmp = self.tmp / "sym-to-tmp"
+            sym_to_tmp.symlink_to(Path(review.tempfile.gettempdir()).resolve())
+            code_tmp_sym, _, err_tmp_sym = _run_main_in(
+                root, ["--base", base, "--out", str(sym_to_tmp / "nested-out"), "--dry-run"]
+            )
+            self.assertEqual(code_tmp_sym, 1)
+            self.assertIn("symlink", err_tmp_sym.lower())
+
+            sym_diff = real_target / "full.diff"
+            sym_diff.symlink_to(root / "hello.py")
+            with self.assertRaisesRegex(ValueError, "symlink"):
+                review.write_frozen_evidence(
+                    real_target,
+                    evidence={
+                        "full_diff": "diff",
+                        "changed_paths": [],
+                        "sensitive_paths": [],
+                        "base_agents": "",
+                    },
+                    standalone_mode=False,
+                    policy_bytes=b"{}",
+                    spec_path=None,
+                    checks_path=None,
+                )
+            sym_diff.unlink()
+
+            # Optional spec.md and adapter copy destinations must also refuse symlinks.
+            spec_src = self.tmp / "src-spec.md"
+            spec_src.write_text("# Spec\n", encoding="utf-8")
+            (real_target / "spec.md").symlink_to(root / "hello.py")
+            with self.assertRaisesRegex(ValueError, "symlink"):
+                review.write_frozen_evidence(
+                    real_target,
+                    evidence={
+                        "full_diff": "diff",
+                        "changed_paths": [],
+                        "sensitive_paths": [],
+                        "base_agents": "",
+                    },
+                    standalone_mode=False,
+                    policy_bytes=b"{}",
+                    spec_path=spec_src,
+                    checks_path=None,
+                )
+            (real_target / "report.md").symlink_to(root / "hello.py")
+            with self.assertRaisesRegex(ValueError, "symlink"):
+                review._copy_no_symlink(spec_src, real_target / "report.md")
+
+        # All six newly added default sensitive.json globs must match.
+        expected_sensitive = [
+            ".github/workflows/ci.yml",
+            ".agents/workflow.json",
+            ".claude/skills/start-task/SKILL.md",
+            ".opencode/commands/start-task.md",
+            "AGENTS.md",
+            "CLAUDE.md",
+        ]
+        self.assertEqual(
+            review.policy.sensitive_paths(expected_sensitive, review.policy.sensitive_patterns()),
+            expected_sensitive,
+        )
+
+        # JSON verdict omitting coverage must fail closed rather than fabricating True.
+        parsed = review.parse_review_verdict(
+            '```json review-verdict\n{"verdict": "pass", "summary": "ok"}\n```\n'
+        )
+        self.assertEqual(
+            parsed["coverage"],
+            {
+                "complete_diff": False,
+                "acceptance_criteria": False,
+                "test_evidence": False,
+            },
+        )
 
     def test_bare_model_aliases_and_incomplete_coverage_are_rejected(self):
         root, base, _ = _init_plain_repo(self.tmp)
@@ -610,7 +783,7 @@ class ConfiguredRepoReviewTests(unittest.TestCase):
         self.assertEqual(plan["head_sha"], head)
         self.assertEqual(plan["reviewer"], {"agent": "codex", "model": "gpt-6.1-sol"})
         self.assertTrue(plan["cross_provider"])
-        self.assertEqual(plan["sensitive_paths"], ["infra/main.tf"])
+        self.assertEqual(plan["sensitive_paths"], [".agents/workflow.json", "infra/main.tf"])
         self.assertEqual(plan["model_calls"], 0)
 
         # Codex planned -> automatically selects Claude reviewer and passes when infra/main.tf reviewed.
@@ -626,7 +799,7 @@ class ConfiguredRepoReviewTests(unittest.TestCase):
                         "acceptance_criteria": True,
                         "test_evidence": True,
                     },
-                    "sensitive_files_reviewed": ["infra/main.tf"],
+                    "sensitive_files_reviewed": [".agents/workflow.json", "infra/main.tf"],
                     "findings": [],
                 }
             )
@@ -686,7 +859,7 @@ class ConfiguredRepoReviewTests(unittest.TestCase):
                         "acceptance_criteria": True,
                         "test_evidence": True,
                     },
-                    "sensitive_files_reviewed": ["infra/main.tf"],
+                    "sensitive_files_reviewed": [".agents/workflow.json", "infra/main.tf"],
                     "findings": [],
                 }
             )
@@ -754,7 +927,7 @@ class ConfiguredRepoReviewTests(unittest.TestCase):
                         "acceptance_criteria": True,
                         "test_evidence": True,
                     },
-                    "sensitive_files_reviewed": ["infra/main.tf"],
+                    "sensitive_files_reviewed": [".agents/workflow.json", "infra/main.tf"],
                     "findings": [],
                 }
             )
