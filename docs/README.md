@@ -12,6 +12,7 @@
 | Understand how planning, file access, checks, and review fit together | [Architecture](architecture.md) |
 | See exactly what an agent can read or change | [Security model](security.md) and [file permissions](../.agents/docs/task-permissions.md) |
 | See what has been tested and what those tests establish | [Validation record](validation.md) |
+| See where TrustShip is headed (risk tiers, trust policies, earned auto-merge) | [Roadmap](roadmap.md) |
 | Change the kit or report a security issue | [Contributing](../CONTRIBUTING.md) and [reporting a vulnerability](../SECURITY.md) |
 
 If you’re configuring a coding assistant, use the [installation instructions for the setup agent](../INSTALL.md) and the [coordinator’s task procedure](../.agents/WORKFLOW.md).
