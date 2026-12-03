@@ -2,7 +2,7 @@
 
 # TrustShip
 
-**A lightweight safety harness for AI coding agents — offline container checks, fresh second-opinion reviews, and optional delegated workers. Works standalone on any Git repo via `uvx`.**
+**A lightweight trust and safety harness for AI coding agents — offline container checks, fresh second-opinion reviews, and optional delegated workers. Works standalone on any Git repo via `uvx`.**
 
 [![PyPI](https://img.shields.io/pypi/v/trustship?color=34d399&label=pypi)](https://pypi.org/project/trustship/)
 [![Python](https://img.shields.io/badge/python-3.11%2B-38bdf8)](https://www.python.org/)
@@ -172,6 +172,7 @@ Browse [docs/README.md](https://github.com/diarsabri/trustship/blob/v0.1.1/docs/
 - [docs/security.md](https://github.com/diarsabri/trustship/blob/v0.1.1/docs/security.md) — Threat model, confinement mechanics, and explicit non-goals
 - [docs/compatibility.md](https://github.com/diarsabri/trustship/blob/v0.1.1/docs/compatibility.md) — Provider matrix, OS caveats, and qualification
 - [docs/validation.md](https://github.com/diarsabri/trustship/blob/v0.1.1/docs/validation.md) — Automated tests, Docker self-tests, and CI coverage
+- [docs/roadmap.md](https://github.com/diarsabri/trustship/blob/main/docs/roadmap.md) — Roadmap: risk tiers, trust policies, and earned auto-merge
 - [INSTALL.md](https://github.com/diarsabri/trustship/blob/v0.1.1/INSTALL.md) — Agent-facing installation instructions
 
 ---
